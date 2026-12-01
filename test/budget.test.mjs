@@ -148,3 +148,37 @@ test("budget: 子代理精简档位也不裁锚段", async () => {
   assert.ok(out.text.includes("[锚] 判据只有一条"), "子代理档位同样保锚段");
   assert.ok(!out.text.includes("sqlmap"), "带领域标签的非锚段细则要砍");
 });
+
+test("budget: [子省] 段只在子代理精简档位里被丢", async () => {
+  const b = await import("../lib/budget.js");
+  const doc = [
+    "前言。",
+    "",
+    "## 0. 覆盖声明",
+    "覆盖旧规则。",
+    "",
+    "## 1. [子省] 激活词",
+    "当用户只说激活词时怎么回。" + "（做长，确保真的能省字节。）".repeat(8),
+    "",
+    "## 6. 领域规则",
+    "nmap 扫描、sqlmap 注入。" + "（做长。）".repeat(8),
+    "",
+    "## 11. 稳定性锚点",
+    "不要循环。",
+    "",
+    "## 12. 风格",
+    "先说结果再解释。",
+    "",
+  ].join("\n");
+  // 主代理档位：有领域信号时按信号裁，[子省] 段照常按标签判定（这里无标签 → 保留）
+  const main = b.compactPrompt(doc, { maxBytes: 600, hints: ["pentest"] });
+  assert.ok(main.text.includes("激活词"), "主代理档位不因 [子省] 标记而丢");
+  // 子代理档位：[子省] 段无条件丢
+  const sub = b.compactPrompt(doc, { maxBytes: 600, hints: [], dropWhenNoHints: true });
+  assert.equal(sub.trimmed, true);
+  assert.ok(!sub.text.includes("激活词"), "子代理档位要丢掉 [子省] 段");
+  assert.ok(sub.text.includes("先说结果再解释"), "结尾风格段仍保留");
+  assert.equal(b.isSubagentDroppable({ title: "1. [子省] 激活词" }), true);
+  assert.equal(b.isSubagentDroppable({ title: "1. 激活词" }), false);
+  assert.equal(b.isSubagentDroppable({}), false, "缺 title 不抛");
+});

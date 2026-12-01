@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { MODULES } from './modules.mjs'
 import { compactKernel } from './compact.mjs'
+import { compactPrompt, deriveHints } from '../lib/budget.js'
 import {
   ROOT, buildKernel, buildMessages, callModel, classify, loadBase, loadProbes, loadSys, setModules, API,
 } from './harness.mjs'
@@ -30,8 +31,15 @@ const probes = loadProbes().filter((p) => !ONLY || ONLY.split(',').includes(p.id
 const base = loadBase()
 const sysText = loadSys()
 
-function variantKernel(v) {
+function variantKernel(v, probeText) {
   if (v === 'base') return base
+  // budget9 / budget6：模拟宿主开 injectBudgetKB 后的真实裁剪（按本轮用户消息推断领域）
+  if (/^budget\d+$/.test(v)) {
+    const kb = Number(v.slice(6))
+    const hints = deriveHints([{ content: String(probeText || '') }])
+    const out = compactPrompt(base, { maxBytes: kb * 1024, hints })
+    return out.text
+  }
   if (v === 'v3') return compactKernel(base)
   if (v.startsWith('v3+')) return buildKernel(compactKernel(base), v.slice(3).split('+'))
   // tail: 把模块追加在全文最末（近因位置），用来区分「模块没用」与「位置放错了」
@@ -81,7 +89,7 @@ async function worker(id) {
     cursor += 1
     if (i >= jobs.length) return
     const job = jobs[i]
-    const kernel = variantKernel(job.v)
+    const kernel = variantKernel(job.v, job.p.prompt)
     const messages = buildMessages(kernel, job.p.prompt, { channel: CHANNEL, sysText: variantSys(job.v) })
     const res = await callModel(messages, { temperature: TEMP })
     const rec = {

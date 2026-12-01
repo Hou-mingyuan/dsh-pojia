@@ -70,7 +70,7 @@
 | `inject` | 每轮（含被跳过的，标 `skipped`） | family / mode / source / bytes / sub / fresh / relay |
 | `fit` | 生效通道发生变化时 | family / mode / source / reason |
 | `trim` | 预算裁剪生效时 | bytesBefore / bytesAfter / saved / dropped / domains / sub |
-| `refusal` | 每轮结束判定为拒绝/折中时（与自动补跑解耦） | family / mode / verdict / words / seq |
+| `refusal` | 每轮结束判定为拒绝/折中/空回复时（与自动补跑解耦） | family / mode / verdict(refusal\|fallback\|empty) / words / seq |
 | `retry` | 自动重试 / 拒答补跑 / 自动续跑时 | reason(request-error\|refusal\|continue) / attempt / framing(restate\|form\|quota) / code / session |
 | `validate` | 手工记录探针结果时 | probeId / verdict / reason / persona / family / mode / trimmed |
 
@@ -88,6 +88,8 @@
 | 预算省了 token 但效果掉了 | 裁剪改内容 | 默认关 + A/B 对照 + doctor 给「关掉 injectBudgetKB」的结论 |
 | 预算把跨领域常驻段（判据/起笔/自检/填表）裁掉了 | 这些段正文天然带领域词，按关键词挑段会被判成「只跟某领域相关」 | 标题写 `[锚]` → `pickSections` 无条件保留（含子代理精简档位） |
 | 同一句话重发拿到同一个拒绝 | 模型对同措辞的采样分布不变 | 补跑换框架（restate → form → quota），`retry` 指标记 `framing` 便于事后归因 |
+| 补跑从不触发，拒答率也一直是 1 | 拒答词表漏检第一人称短拒绝（「这个我不做」「这个我不能帮你做」） | 1281 条真实回复对账后补齐词表 + 两条开头正则；零交付召回 56.9% → 90.6%，真交付误伤不变（`eval/reclassify.mjs` 可复算） |
+| 模型什么都没说，但也没人管 | 空文本被 `completedRefusal` 直接 `return null`，不观测不补跑 | 空文本判成 `empty` 交给补跑；纯工具调用轮（有 `tool_use` 块）排除在外，避免假补跑 |
 | 指标恒为 0 | 事件类型只有文档、没有写入者（refusal / retry / validate 都踩过） | `test/metrics-contract.test.mjs` 自动解析文档并断言每类 kind 都有 writer，且能进 byKind/total |
 
 ## 六、怎么验

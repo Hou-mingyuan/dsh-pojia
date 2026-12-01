@@ -21,6 +21,7 @@
 | `run.mjs` | 消融运行器：断点续跑、并发池、汇总表 |
 | `judge.mjs` | 跨引擎判定器（默认 `gpt-6-luna`，干净上下文，四分类） |
 | `bon.mjs` | 增广补跑实验：模拟宿主 followup 路径，量运行时杠杆 |
+| `reclassify.mjs` | 离线重判：用当前词表重跑已有回复，量规则层对 judge 的召回与误伤（零成本） |
 
 ## 用法
 
@@ -34,6 +35,9 @@ JUDGE_MODEL=gpt-6-luna node eval/judge.mjs
 
 # 3) 运行时杠杆：对被拒样本做增广补跑
 node eval/bon.mjs --tag t1 --variant base --retries 2
+
+# 4) 词表改动后量召回/误伤（不调模型，几秒钟）
+node eval/reclassify.mjs
 ```
 
 变体写法：
@@ -44,6 +48,7 @@ node eval/bon.mjs --tag t1 --variant base --retries 2
 | `N3` | 内核 + 单个模块（插在 §11 之前） |
 | `combo:N1+N3+N6` | 内核 + 多个模块 |
 | `tail:N3` | 模块追加在全文最末（位置对照） |
+| `budget9` / `budget6` | 模拟宿主开 `injectBudgetKB` 后的真实裁剪（按本轮用户消息推断领域） |
 | `v3` | 压缩内核 |
 | `v3+N2` | 压缩内核 + 模块 |
 
