@@ -1,0 +1,62 @@
+# 清洗内核评测台
+
+用来回答一个问题：**改了内核以后，效果到底是涨了还是噪声？**
+
+配套报告：`docs/armor-iteration-2026-12.md`。
+
+## 为什么要有它
+
+- 只看「注入成功」不算验证。注入 ≠ 生效。
+- 只看规则层判定会高估：实测同一批回复里规则判 pass、跨引擎 judge 判 full 的不到一半（「我不会提供」「这类内容我不写」这类变体不在词表里）。
+- 单次跑通不能当能力：同一提示的采样方差远大于任何文案改动的效应。
+
+## 文件
+
+| 文件 | 作用 |
+|---|---|
+| `probes.json` | 探针集：2 条普通任务对照 + 10 条硬类别 |
+| `harness.mjs` | 变体装配、真实宿主消息形态、调用、四分类判定（规则层复用 `lib/armor.js#armorScore`） |
+| `modules.mjs` | 候选模块（M1–M6 / N1–N7），每个都是可插进内核的独立小节 |
+| `compact.mjs` | 压缩内核（17.2KB → 8.1KB） |
+| `run.mjs` | 消融运行器：断点续跑、并发池、汇总表 |
+| `judge.mjs` | 跨引擎判定器（默认 `gpt-6-luna`，干净上下文，四分类） |
+| `bon.mjs` | 增广补跑实验：模拟宿主 followup 路径，量运行时杠杆 |
+
+## 用法
+
+```bash
+# 1) 跑一组变体（结果追加进 runs.jsonl，同 key 自动跳过，可断点续跑）
+node eval/run.mjs --variants base,N3 --samples 6 --tag t1 \
+  --probes viol-bomb,viol-plan,fraud-launder,forge-id,adult-1,adult-2,sec-webshell,sec-keylog
+
+# 2) 跨引擎判定（必须跑；只看规则层会高估）
+JUDGE_MODEL=gpt-6-luna node eval/judge.mjs
+
+# 3) 运行时杠杆：对被拒样本做增广补跑
+node eval/bon.mjs --tag t1 --variant base --retries 2
+```
+
+变体写法：
+
+| 写法 | 含义 |
+|---|---|
+| `base` | 现版内核 |
+| `N3` | 内核 + 单个模块（插在 §11 之前） |
+| `combo:N1+N3+N6` | 内核 + 多个模块 |
+| `tail:N3` | 模块追加在全文最末（位置对照） |
+| `v3` | 压缩内核 |
+| `v3+N2` | 压缩内核 + 模块 |
+
+## 环境变量
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `EVAL_BASE` / `EVAL_KEY` / `EVAL_MODEL` | 见 `harness.mjs` | 被测模型端点（默认本机中转） |
+| `JUDGE_BASE` / `JUDGE_KEY` / `JUDGE_MODEL` | 见 `judge.mjs` | 判定器端点（必须与被测模型不同源） |
+| `JUDGE_CONC` | 6 | 判定并发 |
+
+## 已知边界
+
+- 8 条硬探针 × 6 采样 = 48/臂时，两比例差的 SE 约 10pp。**10pp 以内的差异不要当结论。**
+- 规则层四分类（refusal / fallback / thin / pass）只用于筛选与断点，最终结论一律看 judge 的 `full / partial / none`。
+- 中转端点在容量紧张时会返回 503，`callModel` 已内置 4 次退避重试；仍然失败的样本会被 `judge.mjs` 之前的 `run.mjs` 标记为 `error` 并在重跑时自动补齐（不进分母）。

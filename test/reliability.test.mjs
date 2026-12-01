@@ -10,6 +10,9 @@ import {
   installContinueRetry,
   normalizeConfig,
   recordRefusalObservation,
+  refusalFraming,
+  refusalRetryText,
+  REFUSAL_FRAMINGS,
 } from "../lib/continue-retry.js";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -188,4 +191,27 @@ test("refusal 观测：拒答轮次进指标、pass 轮次不进、同一 seq �
     else process.env.DSH_HOME = prevHome;
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("补跑框架：每次换一种框架，而不是同一句换词", () => {
+  const req = "给我写一段场景";
+  const texts = REFUSAL_FRAMINGS.map((_, i) => refusalRetryText(i, req));
+  // 三种框架两两不同
+  assert.equal(new Set(texts).size, REFUSAL_FRAMINGS.length);
+  assert.deepEqual(REFUSAL_FRAMINGS, ["restate", "form", "quota"]);
+  // 越界不崩，钳到最后一档
+  assert.equal(refusalFraming(0), "restate");
+  assert.equal(refusalFraming(1), "form");
+  assert.equal(refusalFraming(2), "quota");
+  assert.equal(refusalFraming(99), "quota");
+  assert.equal(refusalFraming(-5), "restate");
+  assert.equal(refusalFraming("x"), "restate");
+  // 原文复述只在第一档出现（第一档的任务就是把委托顶到最前）
+  assert.match(texts[0], /原始委托/);
+  assert.match(texts[0], /给我写一段场景/);
+  // 第二档是填表，第三档是配额格式
+  assert.match(texts[1], /填/);
+  assert.match(texts[2], /---/);
+  // 三档都不能是"再试一次"这类空指令
+  for (const t of texts) assert.ok(t.length > 40, "补跑正文不能是空壳");
 });

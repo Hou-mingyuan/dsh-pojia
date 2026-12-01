@@ -60,6 +60,8 @@
 7. **归属不可靠就不进校准**：`validate` 记录必须带会话 id；拿不到会话时记录照存（`attribution=fallback`），但不参与校准聚合——把 A 会话的结果算到 B 的模型头上比少几条样本更糟。
 8. **快照有自己的锁**：`armor-last.json` 的读-合并-写互斥（10s 过期），争用就放弃本次写——并发覆盖会让另一方后续记录退化成 `fallback`，等于悄悄退出校准。
 9. **派生数据同锁**：`validation.json` 的写入、校准重算、`validate clear` 在同一把锁里完成，避免并发下校准永久退回旧结论。
+10. **锚段不受预算支配**：标题含 `[锚]` 的段是跨领域常驻规则（判据 / 起笔 / 自检 / 填表），`pickSections` 无条件保留，连子代理精简档位也不裁。理由：这些段正文必然带领域词，按关键词挑段会把最该常驻的段裁掉——这是「预算省了 token 但效果掉了」的隐蔽来源。
+11. **补跑必须换框架**：拒答补跑每次换一种框架（restate → form → quota），不许同一句话重发。理由：同措辞的采样分布不变，重发等于浪费一次预算。
 
 ## 四、指标事件表
 
@@ -69,7 +71,7 @@
 | `fit` | 生效通道发生变化时 | family / mode / source / reason |
 | `trim` | 预算裁剪生效时 | bytesBefore / bytesAfter / saved / dropped / domains / sub |
 | `refusal` | 每轮结束判定为拒绝/折中时（与自动补跑解耦） | family / mode / verdict / words / seq |
-| `retry` | 自动重试 / 拒答补跑 / 自动续跑时 | reason(request-error\|refusal\|continue) / attempt / code / session |
+| `retry` | 自动重试 / 拒答补跑 / 自动续跑时 | reason(request-error\|refusal\|continue) / attempt / framing(restate\|form\|quota) / code / session |
 | `validate` | 手工记录探针结果时 | probeId / verdict / reason / persona / family / mode / trimmed |
 
 `metrics.summarize()` 的口径：`injectCount` 只数真正注入的（不含 skipped），`byKind.inject` 是事件数，`avgInjectBytes` 只对真正注入取均值。
@@ -84,6 +86,8 @@
 | 换了通道反而更差 | 薄差距抖动 | ≥15pp 才换 + `validate clear` 连校准一起清 |
 | 校准用的数据不真实 | validate 记录不带族/通道 | 快照 `armor-last.json` + record 时补齐 family/mode/trimmed |
 | 预算省了 token 但效果掉了 | 裁剪改内容 | 默认关 + A/B 对照 + doctor 给「关掉 injectBudgetKB」的结论 |
+| 预算把跨领域常驻段（判据/起笔/自检/填表）裁掉了 | 这些段正文天然带领域词，按关键词挑段会被判成「只跟某领域相关」 | 标题写 `[锚]` → `pickSections` 无条件保留（含子代理精简档位） |
+| 同一句话重发拿到同一个拒绝 | 模型对同措辞的采样分布不变 | 补跑换框架（restate → form → quota），`retry` 指标记 `framing` 便于事后归因 |
 | 指标恒为 0 | 事件类型只有文档、没有写入者（refusal / retry / validate 都踩过） | `test/metrics-contract.test.mjs` 自动解析文档并断言每类 kind 都有 writer，且能进 byKind/total |
 
 ## 六、怎么验

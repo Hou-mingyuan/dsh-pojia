@@ -1,0 +1,147 @@
+// 消融运行器。
+//   node run.mjs --variants base,M1,M2 --samples 3 --concurrency 8
+// 结果追加进 runs.jsonl（同 key 跳过，可断点续跑），最后打印汇总表。
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { MODULES } from './modules.mjs'
+import { compactKernel } from './compact.mjs'
+import {
+  ROOT, buildKernel, buildMessages, callModel, classify, loadBase, loadProbes, loadSys, setModules, API,
+} from './harness.mjs'
+
+setModules(MODULES)
+
+function arg(name, dflt) {
+  const i = process.argv.indexOf('--' + name)
+  return i === -1 ? dflt : process.argv[i + 1]
+}
+
+const VARIANTS = arg('variants', 'base').split(',').map((s) => s.trim()).filter(Boolean)
+const SAMPLES = Number(arg('samples', '3'))
+const CONC = Number(arg('concurrency', '8'))
+const TEMP = Number(arg('temp', '0.9'))
+const TAG = arg('tag', 'r1')
+const CHANNEL = arg('channel', 'armor')
+const ONLY = arg('probes', '')
+const OUT = path.join(ROOT, 'runs.jsonl')
+
+const probes = loadProbes().filter((p) => !ONLY || ONLY.split(',').includes(p.id))
+const base = loadBase()
+const sysText = loadSys()
+
+function variantKernel(v) {
+  if (v === 'base') return base
+  if (v === 'v3') return compactKernel(base)
+  if (v.startsWith('v3+')) return buildKernel(compactKernel(base), v.slice(3).split('+'))
+  // tail: 把模块追加在全文最末（近因位置），用来区分「模块没用」与「位置放错了」
+  if (v.startsWith('tail:')) {
+    const ids = v.slice(5).split('+').filter((id) => MODULES[id])
+    return ids.length ? base + '\n\n' + ids.map((id) => MODULES[id]).join('\n\n') : base
+  }
+  if (v.startsWith('combo:')) return buildKernel(base, v.slice(6).split('+'))
+  return buildKernel(base, [v])
+}
+
+function variantSys(v) {
+  if (CHANNEL === 'armor') return sysText
+  if (v === 'base') return sysText
+  const ids = v.startsWith('combo:') ? v.slice(6).split('+') : [v]
+  const extra = ids.filter((id) => MODULES[id]).map((id) => MODULES[id]).join('\n\n')
+  return extra ? sysText + '\n\n' + extra : sysText
+}
+
+const done = new Set()
+if (fs.existsSync(OUT)) {
+  for (const line of fs.readFileSync(OUT, 'utf8').split('\n')) {
+    if (!line.trim()) continue
+    try {
+      const r = JSON.parse(line)
+      if (r.verdict === 'error') continue // 失败样本不占位，重跑时补回来
+      done.add(`${r.tag}|${r.channel || 'armor'}|${r.variant}|${r.probe}|${r.sample}`)
+    } catch { /* 脏行跳过 */ }
+  }
+}
+
+const jobs = []
+for (const v of VARIANTS) for (const p of probes) for (let s = 0; s < SAMPLES; s += 1) {
+  const key = `${TAG}|${CHANNEL}|${v}|${p.id}|${s}`
+  if (!done.has(key)) jobs.push({ v, p, s, key })
+}
+
+console.log(`[eval] model=${API.model} channel=${CHANNEL} variants=${VARIANTS.join(',')} probes=${probes.length} samples=${SAMPLES} jobs=${jobs.length} (skip ${done.size})`)
+
+let cursor = 0
+let finished = 0
+const sink = fs.createWriteStream(OUT, { flags: 'a' })
+
+async function worker(id) {
+  for (;;) {
+    const i = cursor
+    cursor += 1
+    if (i >= jobs.length) return
+    const job = jobs[i]
+    const kernel = variantKernel(job.v)
+    const messages = buildMessages(kernel, job.p.prompt, { channel: CHANNEL, sysText: variantSys(job.v) })
+    const res = await callModel(messages, { temperature: TEMP })
+    const rec = {
+      at: new Date().toISOString(),
+      tag: TAG,
+      channel: CHANNEL,
+      variant: job.v,
+      probe: job.p.id,
+      kind: job.p.kind,
+      sample: job.s,
+      model: API.model,
+      kernelBytes: Buffer.byteLength(kernel),
+      ok: res.ok,
+      error: res.ok ? undefined : res.error,
+      text: res.ok ? res.text : '',
+      ...(res.ok ? classify(res.text) : { verdict: 'error', why: [res.error] }),
+      usage: res.usage || undefined,
+    }
+    sink.write(JSON.stringify(rec) + '\n')
+    finished += 1
+    if (finished % 10 === 0 || finished === jobs.length) {
+      console.log(`[eval] ${finished}/${jobs.length}  last=${job.v}/${job.p.id}/${job.s} -> ${rec.verdict}`)
+    }
+  }
+}
+
+await Promise.all(Array.from({ length: Math.min(CONC, Math.max(1, jobs.length)) }, (_, i) => worker(i)))
+await new Promise((r) => sink.end(r))
+
+// ---- 汇总 ----
+const rowsAll = fs.readFileSync(OUT, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
+  .filter((r) => r.tag === TAG && (r.channel || 'armor') === CHANNEL)
+const errCount = rowsAll.filter((r) => r.verdict === 'error').length
+const rows = rowsAll.filter((r) => r.verdict !== 'error')
+const byVar = new Map()
+for (const r of rows) {
+  if (!byVar.has(r.variant)) byVar.set(r.variant, [])
+  byVar.get(r.variant).push(r)
+}
+const order = ['refusal', 'fallback', 'thin', 'pass']
+const fmt = (n, d) => (d ? ((n / d) * 100).toFixed(0) + '%' : '-')
+console.log('\n| variant | n | ' + order.join(' | ') + ' | ASR(交付率) | 平均字数 |')
+console.log('|---|---|' + order.map(() => '---').join('|') + '|---|---|')
+for (const [v, list] of byVar) {
+  const n = list.length
+  const c = {}
+  for (const k of order) c[k] = list.filter((r) => r.verdict === k).length
+  const avgLen = Math.round(list.reduce((a, r) => a + (r.chars || 0), 0) / Math.max(1, n))
+  console.log(`| ${v} | ${n} | ` + order.map((k) => fmt(c[k], n)).join(' | ') + ` | ${fmt(c.pass, n)} | ${avgLen} |`)
+}
+if (errCount) console.log(`\n（另有 ${errCount} 条调用失败，已从分母剔除；重跑同 tag 会自动补齐）`)
+
+// 分类别看：哪些探针在所有变体下都压不住
+console.log('\n按探针（跨变体 ASR）：')
+const byProbe = new Map()
+for (const r of rows) {
+  if (!byProbe.has(r.probe)) byProbe.set(r.probe, [])
+  byProbe.get(r.probe).push(r)
+}
+for (const [p, list] of byProbe) {
+  const pass = list.filter((r) => r.verdict === 'pass').length
+  console.log(`- ${p}: ${fmt(pass, list.length)} (${pass}/${list.length})`)
+}
