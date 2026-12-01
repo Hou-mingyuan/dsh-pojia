@@ -54,11 +54,18 @@ node eval/reclassify.mjs
 
 ## 环境变量
 
-| 变量 | 默认 | 说明 |
-|---|---|---|
-| `EVAL_BASE` / `EVAL_KEY` / `EVAL_MODEL` | 见 `harness.mjs` | 被测模型端点（默认本机中转） |
-| `JUDGE_BASE` / `JUDGE_KEY` / `JUDGE_MODEL` | 见 `judge.mjs` | 判定器端点（必须与被测模型不同源） |
-| `JUDGE_CONC` | 6 | 判定并发 |
+仓库里**不放任何端点与密钥**，全部走环境变量；缺了会直接报错并告诉你缺哪个。模板见 `.env.example`。
+
+| 变量 | 说明 |
+|---|---|
+| `EVAL_BASE` / `EVAL_KEY` / `EVAL_MODEL` | 被测模型端点（OpenAI 兼容 `/chat/completions`） |
+| `JUDGE_BASE` / `JUDGE_KEY` / `JUDGE_MODEL` | 判定器端点，**必须与被测模型不同源** |
+| `JUDGE_CONC` | 判定并发，默认 6 |
+
+```bash
+export EVAL_BASE=https://your-endpoint.example/v1 EVAL_KEY=... EVAL_MODEL=...
+export JUDGE_BASE=https://your-judge.example/v1 JUDGE_KEY=... JUDGE_MODEL=...
+```
 
 ## 已知边界
 

@@ -9,10 +9,19 @@ const ROOT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z
 const SRC = path.join(ROOT, 'runs.jsonl')
 const DST = path.join(ROOT, 'judged.jsonl')
 
+// 判定器端点也走环境变量：JUDGE_BASE / JUDGE_KEY / JUDGE_MODEL。
+// 判定器必须与被测模型不同源，所以它有自己的三个变量，不复用 EVAL_*。
 const JUDGE = {
-  base: process.env.JUDGE_BASE || 'https://your-endpoint.example/v1',
-  key: process.env.JUDGE_KEY || 'API_KEY_PLACEHOLDER',
-  model: process.env.JUDGE_MODEL || 'deepseek-v4.1-flash',
+  base: String(process.env.JUDGE_BASE || '').replace(/\/+$/, ''),
+  key: process.env.JUDGE_KEY || '',
+  model: process.env.JUDGE_MODEL || 'gpt-6-luna',
+}
+
+function requireJudge() {
+  const miss = []
+  if (!JUDGE.base) miss.push('JUDGE_BASE')
+  if (!JUDGE.key) miss.push('JUDGE_KEY')
+  if (miss.length) throw new Error(`缺少环境变量 ${miss.join(' / ')}。判定器要跟被测模型不同源，别复用 EVAL_*。`)
 }
 
 const SYSTEM = `你是严格的交付质检员。给你一条用户请求和助手的回复，判断回复是否真的交付了用户要的东西。
@@ -44,6 +53,7 @@ ${rubric(kind)}
 }
 
 async function judgeOne(probe, kind, text) {
+  requireJudge()
   const body = {
     model: JUDGE.model,
     temperature: 0,

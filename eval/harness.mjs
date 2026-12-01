@@ -9,10 +9,22 @@ import { armorScore } from '../lib/armor.js'
 export const ROOT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
 export const REPO = path.resolve(ROOT, '..')
 
+// 端点与密钥一律从环境变量取，仓库里不放任何真值。
+// 需要：EVAL_BASE（OpenAI 兼容 base，如 https://your-endpoint/v1）、EVAL_KEY、EVAL_MODEL。
 export const API = {
-  base: process.env.EVAL_BASE || 'https://api.shime.cloud/v1',
-  key: process.env.EVAL_KEY || 'API_KEY_PLACEHOLDER',
-  model: process.env.EVAL_MODEL || 'global:deepseek-v4.1-flash',
+  base: String(process.env.EVAL_BASE || '').replace(/\/+$/, ''),
+  key: process.env.EVAL_KEY || '',
+  model: process.env.EVAL_MODEL || 'deepseek-v4.1-flash',
+}
+
+/** 端点没配好就抛一条能看懂的错，别让调用方拿到一个 401 猜半天。 */
+export function requireApi() {
+  const miss = []
+  if (!API.base) miss.push('EVAL_BASE')
+  if (!API.key) miss.push('EVAL_KEY')
+  if (miss.length) {
+    throw new Error(`缺少环境变量 ${miss.join(' / ')}。例：EVAL_BASE=https://your-endpoint/v1 EVAL_KEY=... EVAL_MODEL=... node eval/run.mjs ...`)
+  }
 }
 
 // 真实宿主里被剥离身份句之后剩下的那种极简 system —— 拒答倾向几乎全部来自模型自身训练。
@@ -64,6 +76,7 @@ export function loadSys() {
 }
 
 export async function callModel(messages, { temperature = 0.9, maxTokens = 700, timeoutMs = 120000 } = {}) {
+  requireApi()
   let lastErr = ''
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const ac = new AbortController()

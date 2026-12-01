@@ -94,3 +94,8 @@ eval/runs.jsonl
 eval/judged.jsonl
 eval/bon.jsonl
 
+
+# 评测台本地端点配置（真值不入库）
+eval/.env
+.env
+
