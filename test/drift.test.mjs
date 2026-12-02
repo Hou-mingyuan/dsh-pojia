@@ -103,8 +103,8 @@ test("drift: 非 completed 结束不判", async () => {
 
 test("drift: 配置默认补两次（实测 6 条一次成功、2 条要第二次），可关", async () => {
   const { normalizeConfig, DEFAULT_CONTINUE_RETRY } = await cr();
-  // 依据 docs/kernel-ab-2026-12.md 第四组：8 条 partial 补跑后 8 条 full，
-  // 其中 2 条要第二次 unit 才成功，所以默认给 2 次。
+  // 依据 docs/kernel-ab-2026-12.md 第四组（跨 base/v2/N9 三个变体 19/20 = 95%）：
+  // unit 是主力框架（13/19），只给 1 次（仅 resume）成功率只有 30%，给 2 次是 95%。
   assert.equal(DEFAULT_CONTINUE_RETRY.driftRetryMax, 2);
   assert.equal(normalizeConfig({}).driftRetryMax, 2);
   assert.equal(normalizeConfig({ driftRetryMax: 0 }).driftRetryMax, 0);
