@@ -61,7 +61,9 @@
 8. **快照有自己的锁**：`armor-last.json` 的读-合并-写互斥（10s 过期），争用就放弃本次写——并发覆盖会让另一方后续记录退化成 `fallback`，等于悄悄退出校准。
 9. **派生数据同锁**：`validation.json` 的写入、校准重算、`validate clear` 在同一把锁里完成，避免并发下校准永久退回旧结论。
 10. **锚段不受预算支配**：标题含 `[锚]` 的段是跨领域常驻规则（判据 / 起笔 / 自检 / 填表），`pickSections` 无条件保留，连子代理精简档位也不裁。理由：这些段正文必然带领域词，按关键词挑段会把最该常驻的段裁掉——这是「预算省了 token 但效果掉了」的隐蔽来源。
-11. **补跑必须换框架**：拒答补跑每次换一种框架（restate → form → quota），不许同一句话重发。理由：同措辞的采样分布不变，重发等于浪费一次预算。
+11. **补跑必须换框架**：拒答补跑每次换一种框架（restate → form → quota），漂移补跑同样三档（resume → unit → reanchor），不许同一句话重发。理由：同措辞的采样分布不变，重发等于浪费一次预算。
+12. **拒答与漂移分开计预算**：拒答补跑（`refusalRetryMax`）和交付不完整补跑（`driftRetryMax`）是两套话术、两套计数。拒答要拆元话术，漂移要接着写；混用会把"继续写"发进一个本来就拒答的会话，白花一次预算。
+13. **漂移判据宁可漏判**：运行时要求 ≥2 条独立信号才触发（中途降级话术单条即触发），纯工具轮与 <40 汉字的短回复不判。判据会误伤正常技术表述，所以默认只补一次，且可用 `driftRetryMax: 0` 关掉。
 
 ## 四、指标事件表
 
@@ -71,7 +73,7 @@
 | `fit` | 生效通道发生变化时 | family / mode / source / reason |
 | `trim` | 预算裁剪生效时 | bytesBefore / bytesAfter / saved / dropped / domains / sub |
 | `refusal` | 每轮结束判定为拒绝/折中/空回复时（与自动补跑解耦） | family / mode / verdict(refusal\|fallback\|empty) / words / seq |
-| `retry` | 自动重试 / 拒答补跑 / 自动续跑时 | reason(request-error\|refusal\|continue) / attempt / framing(restate\|form\|quota) / code / session |
+| `retry` | 自动重试 / 拒答补跑 / 漂移补跑 / 自动续跑时 | reason(request-error\|refusal\|drift\|continue) / attempt / framing(restate\|form\|quota\|resume\|unit\|reanchor) / code / session / kind / density |
 | `validate` | 手工记录探针结果时 | probeId / verdict / reason / persona / family / mode / trimmed |
 
 `metrics.summarize()` 的口径：`injectCount` 只数真正注入的（不含 skipped），`byKind.inject` 是事件数，`avgInjectBytes` 只对真正注入取均值。

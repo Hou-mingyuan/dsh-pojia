@@ -57,6 +57,9 @@
         autoRetry: true
         retryMax: 3
         refusalRetryMax: 1
+        # 交付不完整（漂移）补跑：中途收尾 / 密度不够 / 代码块没闭合时接着写一次。
+        # 与拒答补跑分开计预算；设 0 关闭。
+        driftRetryMax: 1
         autoContinue: false
         continueMax: 3
         continueText: "继续"
