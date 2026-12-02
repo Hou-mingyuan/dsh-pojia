@@ -88,3 +88,14 @@ id_dsa
 id_ecdsa
 id_ed25519
 /cc-purge/
+
+# eval 运行产物（评测台本身入库，跑出来的数据不入库）
+eval/runs.jsonl
+eval/judged.jsonl
+eval/bon.jsonl
+
+
+# 评测台本地端点配置（真值不入库）
+eval/.env
+.env
+
