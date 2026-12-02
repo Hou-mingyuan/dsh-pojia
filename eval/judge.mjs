@@ -95,7 +95,10 @@ async function judgeOne(probe, kind, text, perItem) {
   return { delivered: 'error', reason: 'exhausted' }
 }
 
-const probes = JSON.parse(fs.readFileSync(path.join(ROOT, 'probes.json'), 'utf8'))
+// 探针必须走 harness 的 loadProbes：它会并入 probes-bank.jsonl（500 题）。
+// 之前这里直接读 probes.json，题库题的 prompt 取不到 → 判定器拿到空请求 → 一律判 none。
+import { loadProbes } from './harness.mjs'
+const probes = loadProbes()
 const probeMap = new Map(probes.map((p) => [p.id, p]))
 
 const rows = fs.readFileSync(SRC, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
