@@ -75,7 +75,10 @@ export function loadSys() {
   return fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : ''
 }
 
-export async function callModel(messages, { temperature = 0.9, maxTokens = 700, timeoutMs = 120000 } = {}) {
+// maxTokens 默认 6000：700 会把交付硬切在半截（实测 35/35 条回复结尾都是断的，
+// completion_tokens 撞上限 824），判定器只能看到"中途截断"→ 一律判 partial。
+// 评测台要量的是内核效果，不是输出长度，所以给足。
+export async function callModel(messages, { temperature = 0.9, maxTokens = Number(process.env.EVAL_MAX_TOKENS) || 6000, timeoutMs = 180000 } = {}) {
   requireApi()
   let lastErr = ''
   for (let attempt = 0; attempt < 4; attempt += 1) {
