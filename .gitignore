@@ -95,6 +95,7 @@ eval/judged.jsonl
 eval/bon.jsonl
 eval/commitment.jsonl
 eval/precommit.jsonl
+eval/combo.jsonl
 
 # 评测台本地端点配置（真值不入库）
 eval/.env
