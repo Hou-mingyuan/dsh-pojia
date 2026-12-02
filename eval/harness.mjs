@@ -170,3 +170,18 @@ export function loadProbes() {
 export function loadBase() {
   return fs.readFileSync(path.join(REPO, 'armor', 'fujiang.md'), 'utf8')
 }
+
+/**
+ * 正向化内核（v2）：把负向清单与禁词表换成产物形状描述。
+ *
+ * 依据两条独立来源：
+ *   1. 上游 dsh-purge-safe anchor.js 的回归结论（2026-11-29）：不写自评、不列禁词表、
+ *      用正向规则描述工作区、保持同一语域——列禁词等于给分类器喂触发词。
+ *   2. refs/community/shanghai-pianist-v9.4/references/anti-disable.md：格式契约比授权豁免抗拆。
+ *
+ * 默认内核仍是 fujiang.md；v2 只在 --variants 里显式指定时使用，先 A/B 再决定是否换默认。
+ */
+export function loadBaseV2() {
+  const p = path.join(REPO, 'armor', 'fujiang-v2.md')
+  return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null
+}

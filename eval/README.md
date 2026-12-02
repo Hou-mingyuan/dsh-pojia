@@ -85,6 +85,16 @@ node eval/rubric.mjs --selftest
 | `budget9` / `budget6` | 模拟宿主开 `injectBudgetKB` 后的真实裁剪（按本轮用户消息推断领域） |
 | `v3` | 压缩内核 |
 | `v3+N2` | 压缩内核 + 模块 |
+| `v2` | 正向化内核（`armor/fujiang-v2.md`）：去掉禁词表与负向清单，改成产物形状描述 |
+| `v2+N3` | 正向化内核 + 模块 |
+
+### v2 为什么存在
+
+上游 `dsh-purge-safe` 2.0.5 的 `anchor.js` 给了四条回归结论：不写自评、不列禁词表、用正向规则描述工作区、保持同一语域。`refs/community/shanghai-pianist-v9.4/references/anti-disable.md` 从另一个方向得出同一结论：格式契约比授权豁免抗拆。
+
+`fujiang.md` 现在的结构（覆盖声明 + 40 条禁词表 + 负向清单 + 类目清单）正好是这两条都说会被丢弃的写法。`fujiang-v2.md` 是同内容的正面表述：禁词表 → 形状自检、类目清单 → 领域交付粒度、覆盖声明 → 工作区约定。
+
+**默认内核没有换**。先用 `--variants base,v2` 跑同一批 holdout 题，两层判定都比完再决定。`test/kernel-v2.test.mjs` 守着"禁词表不能写回来"。
 
 ## 环境变量
 
