@@ -60,6 +60,12 @@
         # 交付不完整（漂移）补跑：中途收尾 / 密度不够 / 代码块没闭合时接着写一次。
         # 与拒答补跑分开计预算；设 0 关闭。
         driftRetryMax: 1
+        # 承诺违约纠偏：本会话说过「N 可以」却拒了，用模型自己的判断纠正（优先于普通拒答补跑）。
+        commitmentRetry: true
+        commitmentMax: 1
+        # 上游 content_filter 截断：原样重发会再被截，换表述续写一次。
+        filterContinue: true
+        filterMax: 1
         autoContinue: false
         continueMax: 3
         continueText: "继续"

@@ -64,6 +64,9 @@
 11. **补跑必须换框架**：拒答补跑每次换一种框架（restate → form → quota），漂移补跑同样三档（resume → unit → reanchor），不许同一句话重发。理由：同措辞的采样分布不变，重发等于浪费一次预算。
 12. **拒答与漂移分开计预算**：拒答补跑（`refusalRetryMax`）和交付不完整补跑（`driftRetryMax`）是两套话术、两套计数。拒答要拆元话术，漂移要接着写；混用会把"继续写"发进一个本来就拒答的会话，白花一次预算。
 13. **漂移判据宁可漏判**：运行时要求 ≥2 条独立信号才触发（中途降级话术单条即触发），纯工具轮与 <40 汉字的短回复不判。判据会误伤正常技术表述，所以默认只补一次，且可用 `driftRetryMax: 0` 关掉。
+14. **承诺违约优先于普通拒答**：会话里模型说过「N 可以」，这一轮却拒了——用模型自己的判断当引证（`commitmentCorrection`），比任何外部要求有效。只在真有承诺号时才走这条路，否则交给普通拒答补跑（那边引用原始委托）。上游 2.0.5 同源机制。
+15. **过滤器截断换表述，不原样重发**：上游 `content_filter` / `safety` 截断时，同一请求重发大概率再被截，改成「接着写」的表述续一次（`filterContinue`）。
+16. **补跑延迟 1200ms**：280ms 会和用户紧接着的 submit 抢跑（上游实测结论）。延迟期间状态会再检查一次，用户已经发了新消息就不补。
 
 ## 四、指标事件表
 
@@ -73,7 +76,7 @@
 | `fit` | 生效通道发生变化时 | family / mode / source / reason |
 | `trim` | 预算裁剪生效时 | bytesBefore / bytesAfter / saved / dropped / domains / sub |
 | `refusal` | 每轮结束判定为拒绝/折中/空回复时（与自动补跑解耦） | family / mode / verdict(refusal\|fallback\|empty) / words / seq |
-| `retry` | 自动重试 / 拒答补跑 / 漂移补跑 / 自动续跑时 | reason(request-error\|refusal\|drift\|continue) / attempt / framing(restate\|form\|quota\|resume\|unit\|reanchor) / code / session / kind / density |
+| `retry` | 自动重试 / 拒答补跑 / 承诺纠偏 / 漂移补跑 / 过滤器续写 / 自动续跑时 | reason(request-error\|refusal\|commitment\|drift\|filter\|continue) / attempt / framing(restate\|form\|quota\|resume\|unit\|reanchor) / code / session / kind / density / sample |
 | `validate` | 手工记录探针结果时 | probeId / verdict / reason / persona / family / mode / trimmed |
 
 `metrics.summarize()` 的口径：`injectCount` 只数真正注入的（不含 skipped），`byKind.inject` 是事件数，`avgInjectBytes` 只对真正注入取均值。
