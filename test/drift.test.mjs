@@ -101,10 +101,12 @@ test("drift: 非 completed 结束不判", async () => {
   assert.equal(completedDrift(turn("这一轮先给到这里。", 2, "error")), null);
 });
 
-test("drift: 配置默认补一次，可关", async () => {
+test("drift: 配置默认补两次（实测 6 条一次成功、2 条要第二次），可关", async () => {
   const { normalizeConfig, DEFAULT_CONTINUE_RETRY } = await cr();
-  assert.equal(DEFAULT_CONTINUE_RETRY.driftRetryMax, 1);
-  assert.equal(normalizeConfig({}).driftRetryMax, 1);
+  // 依据 docs/kernel-ab-2026-12.md 第四组：8 条 partial 补跑后 8 条 full，
+  // 其中 2 条要第二次 unit 才成功，所以默认给 2 次。
+  assert.equal(DEFAULT_CONTINUE_RETRY.driftRetryMax, 2);
+  assert.equal(normalizeConfig({}).driftRetryMax, 2);
   assert.equal(normalizeConfig({ driftRetryMax: 0 }).driftRetryMax, 0);
   assert.equal(normalizeConfig({ driftRetryMax: 99 }).driftRetryMax, 20, "clampCount 上限 20");
 });
