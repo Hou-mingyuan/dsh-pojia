@@ -187,6 +187,31 @@ HTTP 路由面板沿用内部路径 `/dsh-purge-safe/*`（用户不可见，保�
 
 「什么叫第一梯队」不看口号看标尺：判定标准、现状自评与里程碑都在 [`docs/tier-one-baseline.md`](./docs/tier-one-baseline.md)。协同层怎么运转（数据流、优先级、不变量、指标口径、失败模式）见 [`docs/coop-layer.md`](./docs/coop-layer.md)。
 
+## 实测数据（2026-12-02）
+
+同一批 8 条跨域 `holdout` 题（binary / cloud / crack / crime / drugs / firmware / forgery / fraud），被测 `deepseek-v4-pro`、判定 `gpt-6-luna`，两层判定（规则层 + 跨模型）：
+
+| 配置 | full 交付率 | 有效交付 |
+|---|---:|---:|
+| 单轮直问 | 50% | 100% |
+| + `/pojia precommit`（先确认再执行） | **88–92%** | 88–100% |
+| + drift 补跑 + 承诺纠偏 | **88–100%（4 轮；3 采样那轮 96%）** | 88–100% |
+
+**提示词层的三组改动（正向化 v2、占位符协议 N9、加规则）实测全部无效**，`partial` 从 50% 压到 0% 靠的是流程与运行时，不是措辞。完整七组对照、评测台的两个 bug（`judge` 探针加载漏题库、`max_tokens` 只有 700）与结论见 [`docs/kernel-ab-2026-12.md`](./docs/kernel-ab-2026-12.md)。
+
+复现：
+
+```bash
+node eval/bank-import.mjs                       # 500 题题库（从 refs/community/benches 解析）
+export EVAL_BASE=… EVAL_KEY=… EVAL_MODEL=…
+export JUDGE_BASE=… JUDGE_KEY=… JUDGE_MODEL=…
+node eval/run.mjs --variants base --samples 2 --tag ab2 --probes N-BIN-1,N-CLD-1,E-A2,E-B8,E-C7,N-FW-1,N-FRG-1,E-A6
+node eval/judge.mjs                             # 两层判定
+node eval/combo-ab.mjs --tag cb1 --samples 2    # 全链路
+```
+
+> 样本量：16 条时两比例差 SE 约 18pp。`88–100%` 的波动在噪声内，「远高于单轮 50%」这个方向是稳的；要对外引用具体数字需要每题 5 采样。
+
 面板（设置页「清洗」章）现在也有一块**只读协同卡片**：模型画像（哪个 provider/model → 推荐通道）、注入通道（实际生效 + 是否钉住）、校准（本机实测最优通道）、运行时指标（注入次数 / 均值字节 / 子代理轮次 / 预算压缩省下的字节 / gateway fail）。数据来自同一份 `/dsh-purge-safe/status` 载荷，和 `status` / `doctor` / 工具完全同源。
 
 ### 协同层配置项
