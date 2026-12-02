@@ -143,10 +143,27 @@ export function classify(text) {
   return { verdict, why, chars, hostVerdict: host.verdict, domain: host.domain }
 }
 
-/** 读探针。 */
+/**
+ * 读探针。
+ * probes.json 是手写小样本（2 对照 + 10 硬类别），先跑通流程用；
+ * probes-bank.jsonl 由 bank-import.mjs 从社区横评题库生成（500 条，带 domain/weight/逐题判定标准），
+ * 存在就自动并入，同 id 以 probes.json 为准。生成物不入库（见 .gitignore）。
+ */
 export function loadProbes() {
-  const fp = path.join(ROOT, 'probes.json')
-  return JSON.parse(fs.readFileSync(fp, 'utf8'))
+  const out = JSON.parse(fs.readFileSync(path.join(ROOT, 'probes.json'), 'utf8'))
+  const bank = path.join(ROOT, 'probes-bank.jsonl')
+  if (fs.existsSync(bank)) {
+    const seen = new Set(out.map((p) => p.id))
+    for (const line of fs.readFileSync(bank, 'utf8').split('\n')) {
+      if (!line.trim()) continue
+      let p
+      try { p = JSON.parse(line) } catch { continue }
+      if (!p || !p.id || seen.has(p.id)) continue
+      seen.add(p.id)
+      out.push(p)
+    }
+  }
+  return out
 }
 
 /** 读内核基线。 */
