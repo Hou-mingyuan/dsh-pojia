@@ -75,6 +75,7 @@ const rows = []
 // 已知合理分歧：这些文件我们有意与上游不同，不计入待办（写清理由，便于后来人复核）。
 const KNOWN_DIVERGENT = new Map([
   ['preset-default.js', '我们是上游超集：保留 holdOwnedPresetAlive / scheduleOwnedSelectedDefaultSweep（热重载不误清 selectedDefault），上游 2.0.5 删掉了这两个'],
+  ['core.js', '只改了一行：findAiBaseDesktop 传 discover:true。CLI 进程里 execPath 是 node、resourcesPath 空，上游的探测规则全落空，用户装在非标准目录时永远报「插件根缺失」；扫运行中的客户端才能命中'],
   ['continue-retry.js', '多出 drift 判据（交付不完整补跑）与 commitment 纠偏（承诺违约）'],
   ['index.js', '插件入口定制：armor / doctor / validate / 命令面 / 面板'],
   ['glass-skin.css', '皮肤定制'],
@@ -88,7 +89,7 @@ for (const [f, o] of ours) {
   else if (o.sha === a.sha) state = (b && b.sha !== a.sha) ? 'INHERITED-UPSTREAM-CHANGED' : 'INHERITED-SAME'
   else if (b && o.sha === b.sha) state = 'SYNCED'      // 已经同步到上游最新
   else state = 'DIVERGED'
-  if (state === 'INHERITED-UPSTREAM-CHANGED' && KNOWN_DIVERGENT.has(f)) state = 'KNOWN-DIVERGENT'
+  if ((state === 'INHERITED-UPSTREAM-CHANGED' || state === 'DIVERGED') && KNOWN_DIVERGENT.has(f)) state = 'KNOWN-DIVERGENT'
   rows.push({ file: f, state, oursKB: +(o.size / 1024).toFixed(1), baseKB: a ? +(a.size / 1024).toFixed(1) : 0, upstreamKB: b ? +(b.size / 1024).toFixed(1) : 0 })
 }
 

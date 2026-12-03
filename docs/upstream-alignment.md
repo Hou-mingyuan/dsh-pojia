@@ -33,7 +33,7 @@ node scripts/align-upstream.mjs --upstream /path/to/dsh-purge-safe --ref origin/
 | INHERITED-SAME | 63 |
 | SYNCED | 14 |
 | DIVERGED（我们的增量） | 4 |
-| KNOWN-DIVERGENT | 1 |
+| KNOWN-DIVERGENT | 6 |
 | POJIA-ONLY（自研） | 15 |
 
 **四个 DIVERGED 都是设计上的增量，不是落后：**
@@ -45,7 +45,16 @@ node scripts/align-upstream.mjs --upstream /path/to/dsh-purge-safe --ref origin/
 | `glass-skin.css` | 皮肤定制 |
 | `redteam/client.js` | 控制台定制 |
 
-**一个 KNOWN-DIVERGENT：** `preset-default.js` 我们是上游的**超集**——保留 `holdOwnedPresetAlive` / `scheduleOwnedSelectedDefaultSweep`（热重载时不误清用户选的 selectedDefault），上游 2.0.5 删掉了这两个函数，直接改成停用时立即清。我们保留延迟清理版。
+**六个 KNOWN-DIVERGENT（有意分歧，不计待办）：**
+
+| 文件 | 分歧理由 |
+|---|---|
+| `core.js` | 只改一行：`findAiBaseDesktop` 传 `discover: true`。CLI 进程里 `execPath` 是 node、`resourcesPath` 空，上游的探测规则全落空——用户把 DSH 装在非标准目录（如 `F:\app\dev\...`）时永远报「插件根缺失」，必须手设 `DSH_BASE`；扫运行中的客户端才能命中 |
+| `preset-default.js` | 我们是上游的**超集**：保留 `holdOwnedPresetAlive` / `scheduleOwnedSelectedDefaultSweep`（热重载时不误清用户选的 selectedDefault），上游 2.0.5 删掉了这两个函数，直接改成停用时立即清 |
+| `continue-retry.js` | 见上表 |
+| `index.js` | 见上表 |
+| `glass-skin.css` | 见上表 |
+| `redteam/client.js` | 见上表 |
 
 ## 2.0.2 → 2.0.5 同步记录（2026-12-02）
 
