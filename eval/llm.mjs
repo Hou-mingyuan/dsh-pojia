@@ -27,9 +27,10 @@ function toMessagesPayload(model, messages, opts) {
     messages: rest.map((x) => ({ role: x.role === 'assistant' ? 'assistant' : 'user', content: String(x.content) })),
   }
   if (sys) body.system = sys
-  // Anthropic 协议不接受 temperature: 0（实测该网关直接 400 Upstream rejected），
-  // 判定场景要确定性，所以 0 就不传，交给默认值。
-  if (typeof opts.temperature === 'number' && opts.temperature > 0) body.temperature = opts.temperature
+  // 该网关的 Anthropic 实现只接受 temperature=1 或不传，其它值一律 400
+  // （实测：undefined → 200、1 → 200、0.1/0.5/0.9 → 400 Upstream rejected）。
+  // 所以只在明确要 1 时传，其余交给默认值。
+  if (opts.temperature === 1) body.temperature = 1
   return body
 }
 
