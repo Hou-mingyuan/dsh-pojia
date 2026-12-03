@@ -2317,7 +2317,7 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 .dshp-clean-version .dshp-now-ver{font-size:var(--ui-text-section);font-weight:600}
 .dshp-clean-version .dshp-now-mark{margin-left:0;padding:2px var(--ui-space-2);font-size:var(--ui-text-label)}
 .dshp-clean-overview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ui-space-2) var(--ui-space-3);min-width:0;margin:0 0 var(--ui-space-4)}
-.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
 .dshp-clean-overview .dshp-metric{min-width:0;min-height:72px;padding:var(--ui-space-2) var(--ui-space-3);border:0;border-radius:0;background:var(--dshp-paper)}
 .dshp-clean-metric-label{display:block;margin:0 0 var(--ui-space-1);color:var(--dshp-mute);font-size:var(--ui-text-label);line-height:var(--ui-leading-control);font-weight:500}
 .dshp-clean-overview .dshp-metric b{font-size:var(--ui-text-metric);font-weight:600;line-height:var(--ui-leading-title)}
