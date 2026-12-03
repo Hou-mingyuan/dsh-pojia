@@ -281,6 +281,9 @@
 .dshp-clean-version .dshp-now-mark{margin-left:0;padding:2px var(--ui-space-2);font-size:var(--ui-text-label)}
 .dshp-clean-overview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ui-space-2) var(--ui-space-3);min-width:0;margin:0 0 var(--ui-space-4)}
 .dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+/* 侧栏「补丁」tab 的更新红点：有新版本或已下载待重启时点亮 */
+.dshp-studio-nav-label{display:inline-flex;align-items:center;gap:4px}
+.dshp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dshp-primary);box-shadow:0 0 0 2px var(--dshp-paper)}
 /* 有新版本 / 已下载待重启：给「版本更新」卡片描边，不靠颜色也能看出状态 */
 .dshp-clean-overview .dshp-metric[data-release="available"]{box-shadow:inset 0 0 0 2px var(--dshp-primary)}
 .dshp-clean-overview .dshp-metric[data-release="staged"]{box-shadow:inset 0 0 0 2px var(--dshp-ok)}

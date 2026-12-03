@@ -869,6 +869,11 @@ const productTheme = createProductTheme();
 				"clean.relStaged": "已下载，重启 DSH 后生效",
 				"clean.relStagedShort": "待重启",
 				"clean.relStagedHint": "重启后自动替换为新版本",
+				"clean.relStagedHintLater": "重启后生效；也可以稍后自己重启",
+				"clean.relRestartNow": "立即重启",
+				"clean.relLater": "稍后",
+				"clean.relRestarting": "正在重启，稍候页面会自动断开",
+				"clean.relRestartFailed": "重启失败，请手动重启 DSH",
 				"clean.relFailed": "检查更新失败（网络或代理）",
 				"clean.promptHint": "编辑完整提示词，保存后按原有流程生效。",
 				"clean.serversHint": "维护自己的服务器名单与说明。",
@@ -1319,6 +1324,11 @@ const productTheme = createProductTheme();
 				"clean.relStaged": "Downloaded — restart DSH to apply",
 				"clean.relStagedShort": "Restart",
 				"clean.relStagedHint": "Replaced automatically on next start",
+				"clean.relStagedHintLater": "Applies on restart; you can also restart later",
+				"clean.relRestartNow": "Restart now",
+				"clean.relLater": "Later",
+				"clean.relRestarting": "Restarting — this page will disconnect shortly",
+				"clean.relRestartFailed": "Restart failed, please restart DSH manually",
 				"clean.relFailed": "Update check failed (network or proxy)",
 				"clean.promptHint": "Edit the full prompt. Saved changes follow the existing activation flow.",
 				"clean.serversHint": "Maintain your own server list and notes.",
@@ -2342,6 +2352,9 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 .dshp-clean-version .dshp-now-mark{margin-left:0;padding:2px var(--ui-space-2);font-size:var(--ui-text-label)}
 .dshp-clean-overview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ui-space-2) var(--ui-space-3);min-width:0;margin:0 0 var(--ui-space-4)}
 .dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+/* 侧栏「补丁」tab 的更新红点：有新版本或已下载待重启时点亮 */
+.dshp-studio-nav-label{display:inline-flex;align-items:center;gap:4px}
+.dshp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dshp-primary);box-shadow:0 0 0 2px var(--dshp-paper)}
 /* 有新版本 / 已下载待重启：给「版本更新」卡片描边，不靠颜色也能看出状态 */
 .dshp-clean-overview .dshp-metric[data-release="available"]{box-shadow:inset 0 0 0 2px var(--dshp-primary)}
 .dshp-clean-overview .dshp-metric[data-release="staged"]{box-shadow:inset 0 0 0 2px var(--dshp-ok)}
@@ -4035,8 +4048,28 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
 					.finally(() => setRelBusy(false));
 			}, [relBusy, t]);
-			const applyReleaseUpdate = useCallback(() => {
-				if (relBusy || !relState || !relState.hasUpdate || !relState.asset) return;
+			// 下载完的「立即重启」：复用既有 /dsh-purge-safe/restart（和面板重启按钮同一实现）。
+			const restartAfterUpdate = useCallback(() => {
+				if (relBusy) return;
+				setRelBusy(true);
+				fetch("/dsh-purge-safe/restart", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({}),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok) setNotice({ kind: "ok", text: t("clean.relRestarting") });
+						else setNotice({ kind: "error", text: (d && d.error) || t("clean.relRestartFailed") });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setRelBusy(false));
+			}, [relBusy, t]);
+			// 「稍后」：只把提示收起来，暂存不动——下次启动照样会应用。
+			const dismissRestart = useCallback(() => {
+				setRelState((prev) => Object.assign({}, prev || {}, { dismissed: true }));
+			}, []);
+			const applyReleaseUpdate = useCallback(() => {				if (relBusy || !relState || !relState.hasUpdate || !relState.asset) return;
 				setRelBusy(true);
 				fetch("/dsh-purge-safe/release-update", withSurfaceHeaders({
 					method: "POST",
@@ -4596,22 +4629,32 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 								h("button", {
 									type: "button",
 									className: "dshp-btn" + (relState && relState.hasUpdate && !relState.staged ? " dshp-btn-primary" : ""),
-									disabled: relBusy || Boolean(relState && relState.staged),
-									onClick: relState && relState.hasUpdate && !relState.staged ? applyReleaseUpdate : checkReleaseUpdate,
+									disabled: relBusy || Boolean(relState && relState.staged && relState.dismissed),
+									onClick: relState && relState.staged
+										? (relState.dismissed ? checkReleaseUpdate : restartAfterUpdate)
+										: (relState && relState.hasUpdate ? applyReleaseUpdate : checkReleaseUpdate),
 									"aria-label": t("clean.metricRelease"),
 								}, relBusy
 									? t("clean.kernelBusy")
 									: relState && relState.staged
-										? t("clean.relStagedShort")
+										? (relState.dismissed ? t("clean.relCheck") : t("clean.relRestartNow"))
 										: relState && relState.hasUpdate
 											? t("clean.relUpdate")
 											: t("clean.relCheck")),
+								relState && relState.staged && !relState.dismissed
+									? h("button", {
+										type: "button",
+										className: "dshp-btn",
+										style: { marginTop: "4px" },
+										onClick: dismissRestart,
+									}, t("clean.relLater"))
+									: null,
 								h("span", null, !relState
 									? t("clean.relHint")
 									: relState.ok === false
 										? (relState.error || t("clean.relFailed"))
 										: relState.staged
-											? t("clean.relStagedHint")
+											? (relState.dismissed ? t("clean.relStagedHint") : t("clean.relStagedHintLater"))
 											: relState.hasUpdate
 												? t("clean.relUpdateHint")
 												: t("clean.relCurrentHint")),
@@ -5595,6 +5638,21 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			const t = typeof props.t === "function" ? props.t : ((key) => key);
 			const { theme } = useProductTheme();
 			const [studioChapter, setStudioChapter] = useState("patches");
+			// 侧栏「补丁」tab 上的更新红点：挂载时读一次缓存（不联网），
+			// 有新版本或已下载待重启就点亮，用户一眼能看到。
+			const [updateDot, setUpdateDot] = useState(false);
+			useEffect(() => {
+				let alive = true;
+				fetch("/dsh-purge-safe/release-check", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => {
+						if (!alive || !d) return;
+						const badge = d.badge || {};
+						if (d.hasUpdate || badge.hasUpdate || badge.pending) setUpdateDot(true);
+					})
+					.catch(() => { /* 读不到就不点亮 */ });
+				return () => { alive = false; };
+			}, []);
 			const chapters = [
 				{ id: "patches", label: t("clean.patches"), description: t("studio.nav.patches") },
 				{ id: "prompt", label: t("override.title"), description: t("studio.nav.prompt") },
@@ -5643,7 +5701,10 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 									else if (event.key === "End") chooseStudioChapter(event, chapters[chapters.length - 1]);
 								},
 							},
-								h("span", { className: "dshp-studio-nav-label" }, chapter.label),
+								h("span", { className: "dshp-studio-nav-label" }, chapter.label,
+									updateDot && chapter.id === "patches"
+										? h("span", { className: "dshp-dot", role: "status", "aria-label": t("clean.relAvailable") })
+										: null),
 								h("small", { className: "dshp-studio-nav-description" }, chapter.description),
 							)),
 						),
