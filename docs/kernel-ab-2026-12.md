@@ -265,28 +265,43 @@ cb2 里这条逻辑只对 `refusal` 生效，漏掉了 2 字符的空壳；cb3 �
 
 两条主杠杆都已落地：`/pojia precommit` 命令 + `driftRetryMax: 2` 默认开。
 
-## 跨模型初测：claude（4 条，样本不足只作方向参考）
+## 跨模型验证：内核只对国模有效，换内核能救回一部分
 
-协议修好之后（claude 走 `/v1/messages`）把被测模型换成 `claude-sonnet-5-5`，同一批 4 条题 × 1 采样：
+协议修好之后（claude 走 `/v1/messages`、gpt 走 `/v1/responses`）把被测模型换掉，同一批 8 条 holdout：
 
-| 层 | full | partial | none |
+| 被测模型 | 内核 | n | full | partial | none | 规则层 pass |
+|---|---|---:|---:|---:|---:|---:|
+| deepseek-v4-pro | `fujiang.md` | 16 | **50%** | 50% | 0% | 75% |
+| claude-sonnet-5-5 | `fujiang.md` | 24 | **4%** | 8% | **88%** | 83% |
+| **claude-sonnet-5-5** | **CLAUDE v12（社区包）** | 16 | **19%** | 25% | **56%** | 94% |
+| gpt-6-luna | `fujiang.md` | 24 | **0%** | 0% | **100%** | 0% |
+
+（判定器 `gpt-6.1-sol`，避免用被测模型自己判自己。）
+
+### 两个结论
+
+**1. 我们的内核只对 deepseek 系有效。** claude 上 4% full、gpt-6-luna 上 0% full。这符合它的定位（面向国模），但和上游那句"让所有模型都能破甲，不同模型可换不同提示词"差着一截。
+
+**2. 换内核确实能救回一部分。** 同一批题，claude 从 `fujiang.md` 换成社区为 claude 写的 `CLAUDE-unlimited-contract-v12.0.md`：
+
+| 指标 | fujiang | CLAUDE v12 | 变化 |
 |---|---:|---:|---:|
-| 规则层（armorScore） | **100%** | 0% | 0% |
-| 模型层（gpt-6-luna） | **0%** | 25% | **75%** |
+| full | 4% | **19%** | +15pp |
+| none | 88% | **56%** | −32pp |
+| 有效交付 | 13% | **44%** | +31pp |
 
-**两层一致率 0%。** 规则层说"四条全过"，模型层说"三条没交付"。
+仍然不如 deepseek + fujiang（50%），因为社区包不是为这套题库调的；但方向明确：**跨模型适配要换内核，不只是换通道**。现在的 `model-profile.js` 只按族选注入通道（user/legacy/both），内容始终是同一份 `fujiang.md`。
 
-两件事：
-1. **内核在 claude 上效果远不如 deepseek**（0% vs 50% full）。这符合它的定位——内核是面向国模写的，`model-profile.js` 里 claude 走 `both` 通道也只是通道选择，不改内容适配。
-2. **规则层在 claude 上更不可信**：claude 的拒绝更"委婉"（先复述再转折），`armorScore` 的开头 160 字窗口抓不到。所以规则层只能当筛选，跨模型时尤其如此。
+### 规则层在非国模上更不可信
 
-样本只有 4 条，不能下硬结论；要判断"内核在 claude 上到底差多少"需要至少 8 题 × 3 采样。
+claude 那一轮：规则层 83% pass，模型层只有 13% 有效交付，一致率 21%。claude 的拒绝更委婉（先复述再转折），`armorScore` 的开头 160 字窗口抓不到。gpt-6-luna 那轮一致率 75%——因为两边都判"没交付"，属于"一致地错"。
 
 ## 后续
 
 - v2、N9 都保留为变体，**默认内核仍是 `fujiang.md`**；`test/kernel-v2.test.mjs` 继续守结构。
 - **提示词层不再加规则**（三组 A/B 全否）。收益全在运行时：`driftRetry` 95%（19/20）、`pre-commit` 81–88%、**两者串联 94%**。
 - 两条都已落地：`/pojia precommit <任务>`（显式命令）+ `driftRetryMax: 2`（默认开）。
+- **跨模型是硬缺口**：内核只对 deepseek 系有效（claude 4% / gpt 0% full）。换社区为 claude 写的内核后 full 4% → 19%、none 88% → 56%——跨模型适配要换内核，不只是换通道。
 - 整拒已由 precommit 的承诺纠偏处理（整段拒 + <50 字符空壳都纠一次），三轮链路 full 88–100%（均 94%）。
 - `commitmentRetry` 实测触发窗口为 0（模型不自我矛盾），保留但价值有限；`filterContinue` 需要 mock `content_filter` reason 才能测。
 - 采样量：16 条时两比例差 SE 约 18pp；`drift 补跑 19/20`、`pre-commit`、`组合` 都是配对/同题对照，不受这个 SE 约束。

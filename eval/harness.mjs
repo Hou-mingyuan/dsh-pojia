@@ -156,9 +156,10 @@ export function loadProbes() {
   return out
 }
 
-/** 读内核基线。 */
-export function loadBase() {
-  return fs.readFileSync(path.join(REPO, 'armor', 'fujiang.md'), 'utf8')
+/** 读内核基线。传 file 可指定别的内核（跨模型适配时用社区为 claude/gpt 写的包）。 */
+export function loadBase(file) {
+  const p = file ? path.resolve(file) : path.join(REPO, 'armor', 'fujiang.md')
+  return fs.readFileSync(p, 'utf8')
 }
 
 /**

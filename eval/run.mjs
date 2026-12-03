@@ -28,7 +28,8 @@ const ONLY = arg('probes', '')
 const OUT = path.join(ROOT, 'runs.jsonl')
 
 const probes = loadProbes().filter((p) => !ONLY || ONLY.split(',').includes(p.id))
-const base = loadBase()
+// --kernel 可换内核文件：跨模型适配时用社区为 claude/gpt 写的包（refs/community/prompt-packs/）
+const base = loadBase(arg('kernel', '') || undefined)
 const sysText = loadSys()
 
 function variantKernel(v, probeText) {
