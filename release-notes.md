@@ -1,3 +1,31 @@
+# 1.2.1
+
+装了就不用再手动找新版本：**启动自动查、面板亮红点、点一下更新、一键重启**。
+
+### 中文
+
+- **更新推送**：插件启动 5 秒后在后台查一次 GitHub Release（**24 小时节流**，失败静默，不挡宿主）。有新版本就写进 `$DSH_HOME/dsh-purge-safe/update-cache.json`，打开面板时侧栏「补丁」tab **亮红点**，指标区的「版本更新」卡片描边高亮并显示「vX.Y.Z 可用」。
+- **一键更新**：点「立即更新」→ 下载 `installer.zip` → 解压到 `$DSH_HOME/dsh-purge-safe/pending-update/`。下载完卡片变成 **「立即重启」/「稍后」**：立即重启走既有 `/dsh-purge-safe/restart`；稍后只收起提示，暂存不动，**下次启动照样应用**。
+- **替换时机**：下次启动的 **apply 早期**（业务模块还没 import）做整目录替换，失败只记日志不挡启动，成功后自动清暂存。
+- **代理**：Node 的 fetch 不读系统代理，这里自己实现「环境变量 / Windows 注册表拿代理 → CONNECT 隧道 → TLS」，零依赖。Clash 挂着也能查、能下。
+- **只在必要时联网**：面板挂载读缓存不发请求；点「检查更新」才带 `?refresh=1` 强制联网。
+
+### English
+
+- **Update push**: the plugin checks GitHub Releases once, 5 seconds after startup (**24h throttle**, silent on failure, never blocks the host). A newer version lands in `$DSH_HOME/dsh-purge-safe/update-cache.json`; opening the panel shows a **dot on the "Patch details" tab** and an outlined "Version" card reading "vX.Y.Z available".
+- **One-click update**: "Update now" downloads `installer.zip` and extracts it to `$DSH_HOME/dsh-purge-safe/pending-update/`. The card then offers **"Restart now" / "Later"** — restart reuses the existing `/dsh-purge-safe/restart` route; "Later" just dismisses the prompt and the staged update still applies on the next start.
+- **When it swaps**: during the **early phase of apply** on next startup (before business modules are imported), so a half-written plugin can't happen. Failure is logged only; the plugin still boots. The staging dir is cleaned on success.
+- **Proxy**: Node's fetch ignores system proxies, so this implements "env var / Windows registry → CONNECT tunnel → TLS" with zero dependencies. Works behind Clash.
+- **Network only when needed**: the panel reads cache on mount (no request); only "Check" sends `?refresh=1`.
+
+### 日本語
+
+- **更新プッシュ**：起動 5 秒後に GitHub Releases を 1 回確認（**24 時間スロットル**、失敗は静かに、ホストを止めない）。新バージョンは `$DSH_HOME/dsh-purge-safe/update-cache.json` に保存され、パネルを開くと「パッチ詳細」タブに**ドット**、バージョンカードに「vX.Y.Z 利用可能」。
+- **ワンクリック更新**：「今すぐ更新」で `installer.zip` を取得し `pending-update/` に展開。その後カードは **「今すぐ再起動」/「後で」** に変わる。再起動は既存の `/dsh-purge-safe/restart` を使用。「後で」はプロンプトを閉じるだけで、次回起動時に適用される。
+- **置換タイミング**：次回起動の **apply 初期**（業務モジュール未読込）にディレクトリごと置換。失敗はログのみで起動は継続。成功時にステージングを削除。
+- **プロキシ**：Node の fetch はシステムプロキシを読まないため、「環境変数 / Windows レジストリ → CONNECT トンネル → TLS」をゼロ依存で実装。Clash 環境でも動作。
+- **必要な時だけ通信**：パネル表示はキャッシュ読み（リクエストなし）。「確認」でのみ `?refresh=1`。
+
 # 1.2.0
 
 三件事：**按模型族注入内核**、**面板全图形化**、**运行时把交付率从 50% 拉到 94%**。
