@@ -76,6 +76,9 @@
         toolGateBypass: true
         # 模型画像自适应：按宿主 modelSelection 决定注入通道（user/legacy/both）；用户手动切过通道即钉住。
         autoProfile: true
+        # 按模型族注入不同内核（claude → armor/claude.md）。默认关：族专属内核上下文开销大，
+        # 实测 claude 用 v12 全文 full 19% / 用 fujiang 只有 4%，但全文 141KB ≈ 30K token。
+        familyKernel: false
         # 子代理会话是否也注入内核（默认注入；量大可关，省 token）。
         subagentInject: true
         # 注入预算（KB）：>0 时按本轮领域挑段压缩内核，默认关；改完记得 /pojia validate 做 A/B。
