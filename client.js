@@ -842,6 +842,14 @@ const productTheme = createProductTheme();
 				"clean.metricPatches": "补丁写入",
 				"clean.metricShim": "脚本状态",
 				"clean.metricBackup": "恢复备份",
+				"clean.metricKernel": "按模型族注入",
+				"clean.kernelOn": "已开启",
+				"clean.kernelOff": "已关闭",
+				"clean.kernelEnable": "开启",
+				"clean.kernelDisable": "关闭",
+				"clean.kernelBusy": "切换中…",
+				"clean.kernelHint": "开启后 claude 走 claude.md，其余走 fujiang.md；族专属内核体积大（约 141KB）",
+				"clean.kernelFailed": "切换失败",
 				"clean.promptHint": "编辑完整提示词，保存后按原有流程生效。",
 				"clean.serversHint": "维护自己的服务器名单与说明。",
 			"override.title": "提示词",
@@ -1264,6 +1272,14 @@ const productTheme = createProductTheme();
 				"clean.metricPatches": "Patch status",
 				"clean.metricShim": "Script status",
 				"clean.metricBackup": "Recovery backup",
+				"clean.metricKernel": "Per-model kernel",
+				"clean.kernelOn": "On",
+				"clean.kernelOff": "Off",
+				"clean.kernelEnable": "Turn on",
+				"clean.kernelDisable": "Turn off",
+				"clean.kernelBusy": "Switching…",
+				"clean.kernelHint": "When on, claude gets claude.md and the rest get fujiang.md; the per-family kernel is large (about 141KB)",
+				"clean.kernelFailed": "Switch failed",
 				"clean.promptHint": "Edit the full prompt. Saved changes follow the existing activation flow.",
 				"clean.serversHint": "Maintain your own server list and notes.",
 			"override.title": "Prompt",
@@ -2259,23 +2275,6 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 .dshp-restart-card p{font-size:var(--ui-text-body);font-weight:400;line-height:var(--ui-leading-body)}
 .dshp-restart-card .dshp-btn{min-height:var(--dshp-control-height);padding:0 var(--ui-space-3);font-size:var(--ui-text-control);line-height:var(--ui-leading-control);color:var(--dshp-ink);background:var(--dshp-paper);border:1px solid var(--dshp-line);border-radius:var(--dshp-control-radius)}
 .dshp-restart-card .dshp-btn-primary,.dshp-restart-card .dshp-btn-primary:hover:not(:disabled){background:var(--dshp-primary);border-color:var(--dshp-primary);color:var(--dshp-primary-ink)}
-
-/* The portalled dialog owns its theme. Host dark-mode selectors must not
- * pair light text with an explicitly light glass surface (or vice versa). */
-.dshp-restart-mask[data-theme] .dshp-restart-card {
-  color:var(--ui-text);
-}
-.dshp-restart-mask[data-theme] .dshp-restart-card .dshp-btn {
-  color:var(--ui-text);
-  background:var(--ui-subtle);
-  border-color:var(--ui-line-strong);
-}
-.dshp-restart-mask[data-theme] .dshp-restart-card .dshp-btn-primary,
-.dshp-restart-mask[data-theme] .dshp-restart-card .dshp-btn-primary:hover:not(:disabled) {
-  color:var(--ui-on-primary);
-  background:var(--ui-primary);
-  border-color:var(--ui-primary);
-}
 
 /* Clean page: compact status strip, balanced editor workspace, full-width list settings. */
 .dshp-root .dshp-panel.dshp-clean-page{
@@ -3963,6 +3962,34 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			const [channel, setChannel] = useState("stable");
 			const [pick, setPick] = useState({ stable: "", beta: "" });
 			const actionTicket = useRef(0);
+			// 按模型族注入内核的开关（/dsh-purge-safe/kernel）。null = 还在读。
+			const [fkState, setFkState] = useState(null);
+			const [fkBusy, setFkBusy] = useState(false);
+			useEffect(() => {
+				let alive = true;
+				fetch("/dsh-purge-safe/kernel", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => { if (alive) setFkState(d && d.ok !== false ? d : null); })
+					.catch(() => { if (alive) setFkState(null); });
+				return () => { alive = false; };
+			}, []);
+			const toggleFamilyKernel = useCallback(() => {
+				if (fkBusy || !fkState) return;
+				setFkBusy(true);
+				const next = !fkState.enabled;
+				fetch("/dsh-purge-safe/kernel", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ enabled: next }),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok) setFkState((prev) => Object.assign({}, prev || {}, { enabled: d.enabled === true }));
+						else setNotice({ kind: "error", text: (d && d.error) || t("clean.kernelFailed") });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setFkBusy(false));
+			}, [fkBusy, fkState, t]);
 			const patchBusyRef = useRef(false);
 			const statusReloadTimerRef = useRef(null);
 			const statusReloadTriesRef = useRef(0);
@@ -4421,6 +4448,18 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricBackup")),
 								h("b", null, s.has_backup ? t("metric.bak.yes") : t("metric.bak.no")),
 								h("span", null, t("metric.bak.hint")),
+							),
+							h("div", { className: "dshp-metric dshp-metric-kernel", "data-family-kernel": fkState ? (fkState.enabled ? "on" : "off") : "loading" },
+								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricKernel")),
+								h("b", null, fkState ? (fkState.enabled ? t("clean.kernelOn") : t("clean.kernelOff")) : "…"),
+								h("button", {
+									type: "button",
+									className: "dshp-btn" + (fkState && fkState.enabled ? " dshp-btn-primary" : ""),
+									disabled: fkBusy || !fkState,
+									onClick: toggleFamilyKernel,
+									"aria-pressed": Boolean(fkState && fkState.enabled),
+								}, fkBusy ? t("clean.kernelBusy") : (fkState && fkState.enabled ? t("clean.kernelDisable") : t("clean.kernelEnable"))),
+								h("span", null, t("clean.kernelHint")),
 							),
 						) : h("div", { className: "dshp-metrics" },
 							h("div", { className: "dshp-metric" }, h("div", { className: "dshp-skel" }), h("div", { className: "dshp-skel", style: { width: "40%" } })),

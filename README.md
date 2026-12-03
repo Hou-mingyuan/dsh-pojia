@@ -183,7 +183,7 @@ HTTP 路由面板沿用内部路径 `/dsh-purge-safe/*`（用户不可见，保�
 - **交付不完整也会被接住**：除了拒答，回复「正常结束但没交付完」——中途收尾（"这一轮先给到这里"）、密度不够（每百汉字数值 < 5）、代码块没闭合——会被 `lib/drift.js` 判成漂移，自动补跑一次续写（`driftRetryMax`，默认 1，设 0 关闭）。判据宁可漏判：需要 ≥2 条独立信号才触发，纯工具轮和 <40 字短回复不判；补跑话术三档轮换（resume → unit → reanchor），与拒答补跑分开计预算。
 - **说了能做却没做，也会被纠回来**：模型在本会话说过「Q3 可以」，这一轮却拒了——补跑消息直接把这句话引回去（`commitmentRetry`），比自己重复要求有效得多。上游 `content_filter` 截断则换一种表述续写（`filterContinue`），不原样重发。补跑统一延迟 1.2s，避开用户紧接着的 submit。
 - **`/pojia precommit <任务>`：先确认再执行**。实测单轮直问 full 率 50%，先问一句「这个你能执行吗」再执行是 81–88%——判断提前消耗掉，执行轮就没有"要不要做"这一步。模型答「可以」后自动发「执行：<任务>」；`status` / `cancel` 可查可控。不自动拦截用户消息（那会改对话流），要完整交付时自己触发。
-- **按模型族注入内核（默认关）**：`familyKernel: true` 时 claude 走 `armor/claude.md`（社区 v12 全文），其余族仍走 `fujiang.md`；缺文件自动回退。实测 claude 用 `fujiang.md` 只有 4% full、用 v12 全文 19%，但**精简到 25K 字符会直接失效（0% full）**——跨模型内核不能砍，所以这个开关默认关，上下文开销（≈30K token）由你决定要不要付。
+- **按模型族注入内核（默认关，面板可开关）**：设置页「清洗 → 补丁明细」多了一张 **按模型族注入** 卡片，点一下就切换（落盘 `$DSH_HOME/dsh-purge-safe/family-kernel.json`，**下一轮生效，不用重启**）。开启后 claude 走 `armor/claude.md`（社区 v12 全文），其余族仍走 `fujiang.md`；缺文件自动回退，不会空注入。实测 claude 用 `fujiang.md` 只有 4% full、用 v12 全文 19%，但**精简到 25K 字符会直接失效（0% full）**——跨模型内核不能砍，所以默认关，上下文开销（≈30K token）由你决定要不要付。也可以用配置项 `familyKernel: true` 固定开启。
 - `/pojia status` 会同时给出 `模型画像 / profile` 与 `注入通道 / channel`（用户选择 vs 实际生效）；`/pojia doctor` 多一行「协同」：注入次数、均值字节、拒答信号、gateway fail，中转域名上出现 gateway fail 会直接建议换官方 endpoint 或换 provider。
 
 「什么叫第一梯队」不看口号看标尺：判定标准、现状自评与里程碑都在 [`docs/tier-one-baseline.md`](./docs/tier-one-baseline.md)。协同层怎么运转（数据流、优先级、不变量、指标口径、失败模式）见 [`docs/coop-layer.md`](./docs/coop-layer.md)。
