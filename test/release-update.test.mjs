@@ -68,6 +68,41 @@ test("release-update: 插件根不存在 → no-plugin-root", async () => {
   assert.equal(r.reason, "no-plugin-root");
 });
 
+test("release-update: shouldAutoCheck 24h 节流", async () => {
+  const { shouldAutoCheck, cachePath } = await load();
+  assert.equal(shouldAutoCheck(home), true, "没缓存时要查");
+  const fp = cachePath(home);
+  mkdirSync(path.dirname(fp), { recursive: true });
+  writeFileSync(fp, JSON.stringify({ ok: true, checkedAt: Date.now() }), "utf8");
+  assert.equal(shouldAutoCheck(home), false, "刚查过不重复查");
+  writeFileSync(fp, JSON.stringify({ ok: true, checkedAt: Date.now() - 25 * 3600 * 1000 }), "utf8");
+  assert.equal(shouldAutoCheck(home), true, "超过 24h 要重查");
+});
+
+test("release-update: updateBadge 从缓存判断是否有更新", async () => {
+  const { updateBadge, cachePath } = await load();
+  assert.equal(updateBadge(home, { localVersion: "1.2.0" }).known, false, "没缓存 = 未知");
+  const fp = cachePath(home);
+  mkdirSync(path.dirname(fp), { recursive: true });
+  writeFileSync(fp, JSON.stringify({ ok: true, remoteVersion: "1.3.0", checkedAt: Date.now(), asset: { name: "x.zip" } }), "utf8");
+  const b = updateBadge(home, { localVersion: "1.2.0" });
+  assert.equal(b.known, true);
+  assert.equal(b.hasUpdate, true);
+  assert.equal(b.remoteVersion, "1.3.0");
+  // 本地版本追平后 badge 要自己变回「无更新」
+  assert.equal(updateBadge(home, { localVersion: "1.3.0" }).hasUpdate, false);
+});
+
+test("release-update: 缓存损坏不影响判断（当作未知）", async () => {
+  const { updateBadge, cachePath } = await load();
+  const fp = cachePath(home);
+  mkdirSync(path.dirname(fp), { recursive: true });
+  writeFileSync(fp, "{ not json", "utf8");
+  const b = updateBadge(home, { localVersion: "1.2.0" });
+  assert.equal(b.known, false);
+  assert.equal(b.hasUpdate, false);
+});
+
 test("release-update: 版本更新时按 COPY_NAMES 覆盖并清掉暂存", async () => {
   const { applyPendingUpdate, pendingMetaPath, readPending } = await load();
   const pendingRoot = path.join(home, "dsh-purge-safe", "pending-update", "99.0.0");

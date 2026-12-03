@@ -2341,7 +2341,10 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 .dshp-clean-version .dshp-now-ver{font-size:var(--ui-text-section);font-weight:600}
 .dshp-clean-version .dshp-now-mark{margin-left:0;padding:2px var(--ui-space-2);font-size:var(--ui-text-label)}
 .dshp-clean-overview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ui-space-2) var(--ui-space-3);min-width:0;margin:0 0 var(--ui-space-4)}
-.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+/* 有新版本 / 已下载待重启：给「版本更新」卡片描边，不靠颜色也能看出状态 */
+.dshp-clean-overview .dshp-metric[data-release="available"]{box-shadow:inset 0 0 0 2px var(--dshp-primary)}
+.dshp-clean-overview .dshp-metric[data-release="staged"]{box-shadow:inset 0 0 0 2px var(--dshp-ok)}
 .dshp-clean-overview .dshp-metric{min-width:0;min-height:72px;padding:var(--ui-space-2) var(--ui-space-3);border:0;border-radius:0;background:var(--dshp-paper)}
 .dshp-clean-metric-label{display:block;margin:0 0 var(--ui-space-1);color:var(--dshp-mute);font-size:var(--ui-text-label);line-height:var(--ui-leading-control);font-weight:500}
 .dshp-clean-overview .dshp-metric b{font-size:var(--ui-text-metric);font-weight:600;line-height:var(--ui-leading-title)}
@@ -4011,10 +4014,19 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			// 版本更新（GitHub Release）：relState=null 表示还没查过。
 			const [relState, setRelState] = useState(null);
 			const [relBusy, setRelBusy] = useState(false);
+			// 挂载时读缓存（不联网）：启动时插件已在后台查过，这里只负责把「有新版本」显示出来。
+			useEffect(() => {
+				let alive = true;
+				fetch("/dsh-purge-safe/release-check", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => { if (alive && d && d.ok !== false) setRelState(d); })
+					.catch(() => { /* 读不到缓存就不显示，不打扰 */ });
+				return () => { alive = false; };
+			}, []);
 			const checkReleaseUpdate = useCallback(() => {
 				if (relBusy) return;
 				setRelBusy(true);
-				fetch("/dsh-purge-safe/release-check", { cache: "no-store", credentials: "same-origin" })
+				fetch("/dsh-purge-safe/release-check?refresh=1", { cache: "no-store", credentials: "same-origin" })
 					.then((r) => r.json())
 					.then((d) => {
 						setRelState(d && d.ok !== false ? d : { ok: false, error: (d && d.error) || t("clean.relFailed") });
