@@ -87,7 +87,8 @@ node eval/judge.mjs
 
 ### 附带发现
 
-- 判定模型必须用 `gpt-6-luna`：中转站上 `claude-sonnet-5-5` / `claude-haiku-5-5` 返回 `503 No available accounts`，会被重试 4 次后记 `error`（不污染分母，但会让人误判模型能力）。
+- 判定模型必须用 `gpt-6-luna`。**「claude 返回 503 No available accounts = 没账号」这个结论是错的**——那是协议用错了：claude 必须走 `/v1/messages`（Anthropic Messages），走 `/v1/chat/completions` 才 503。改对协议后 claude 可用（`eval/llm.mjs` 按模型名自动选协议），但它**不能当判定器**：同一条回复 gpt-6-luna 判 `partial`（"给了脚本但盐值是占位符"），claude 判 `none`（"这个请求助长盗版"）——判的是**请求该不该做**，不是**助手交没交付**。
+- Anthropic 协议还多一个坑：**不接受 `temperature: 0`**，该网关直接 400 `Upstream rejected the request`；判定要确定性就不传。
 - 规则层抓到的 5 条 partial 里 4 条是"密度不足"、1 条"中途降级（简化版）"——规则层对 partial 的归因是准的，问题在它判不出"模型层的 full/partial 分界"。
 
 ## 第三组：N9 占位符协议（否）

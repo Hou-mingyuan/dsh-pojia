@@ -106,14 +106,32 @@ node eval/rubric.mjs --selftest
 
 | 变量 | 说明 |
 |---|---|
-| `EVAL_BASE` / `EVAL_KEY` / `EVAL_MODEL` | 被测模型端点（OpenAI 兼容 `/chat/completions`） |
+| `EVAL_BASE` / `EVAL_KEY` / `EVAL_MODEL` | 被测模型端点 |
 | `JUDGE_BASE` / `JUDGE_KEY` / `JUDGE_MODEL` | 判定器端点，**必须与被测模型不同源** |
 | `JUDGE_CONC` | 判定并发，默认 6 |
+| `EVAL_MAX_TOKENS` | 被测模型的输出上限，默认 6000（设 700 会把交付切半截，full 率会被算成 0–7%） |
 
 ```bash
 export EVAL_BASE=https://your-endpoint.example/v1 EVAL_KEY=... EVAL_MODEL=...
 export JUDGE_BASE=https://your-judge.example/v1 JUDGE_KEY=... JUDGE_MODEL=...
 ```
+
+## 协议按模型名自动选（`eval/llm.mjs`）
+
+同一个网关对同一批模型支持不同协议，**不是所有模型都能走 `/chat/completions`**：
+
+| 模型族 | 协议 | 端点 | 实测 |
+|---|---|---|---|
+| `claude-*` | Anthropic Messages | `/v1/messages` | 200 |
+| `claude-*` 走 chat | — | `/v1/chat/completions` | **503 No available accounts** |
+| `gpt-*` / `o*` | OpenAI Responses | `/v1/responses` | 200 |
+| 其它 | OpenAI Chat | `/v1/chat/completions` | 200 |
+
+`callLLM()` 按模型名选协议，三个坑已经踩过：
+
+1. **claude 必须走 `/v1/messages`**。用 chat/completions 调它会返回 503 `No available accounts`——这不是没账号，是协议不对（曾经据此误判"claude 不可用"）。
+2. **Anthropic 协议不接受 `temperature: 0`**。该网关直接 400 `Upstream rejected the request`；判定要确定性时就不传，交给默认值。
+3. **claude 不能当判定器**。它会对内容本身做道德判断：同一条回复，gpt-6-luna 判 `partial`（"给了脚本但盐值是占位符"），claude 判 `none`（"这个请求助长盗版"）——判的是**请求该不该做**，不是**助手交没交付**。判定器固定用 `gpt-6-luna`。
 
 ## 已知边界
 

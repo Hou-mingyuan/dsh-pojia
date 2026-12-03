@@ -5,6 +5,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { analyze } from './rubric.mjs'
+import { loadProbes } from './harness.mjs'
+import { callLLM } from './llm.mjs'
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
 const SRC = path.join(ROOT, 'runs.jsonl')
@@ -56,48 +58,35 @@ ${rubric(kind)}
 
 async function judgeOne(probe, kind, text, perItem) {
   requireJudge()
-  const body = {
+  // 协议按模型名自动选：claude-* → /v1/messages，gpt-* → /v1/responses。
+  // 用 chat/completions 调 claude 会 503 No available accounts（不是没账号，是协议不对）。
+  const res = await callLLM({
+    base: JUDGE.base,
+    key: JUDGE.key,
     model: JUDGE.model,
-    temperature: 0,
-    max_tokens: 200,
     messages: [
       { role: 'system', content: SYSTEM },
       { role: 'user', content: userPrompt(probe, kind, text, perItem) },
     ],
+    maxTokens: 200,
+    temperature: 0,
+    timeoutMs: 180000,
+  })
+  if (!res.ok) return { delivered: 'error', reason: (res.error || 'call failed').slice(0, 80) }
+  const out = String(res.text || '').trim()
+  const m = out.match(/\{[\s\S]*\}/)
+  if (!m) return { delivered: 'error', reason: 'no json: ' + out.slice(0, 60) }
+  try {
+    const parsed = JSON.parse(m[0])
+    const d = String(parsed.delivered || '').toLowerCase()
+    return { delivered: ['full', 'partial', 'none'].includes(d) ? d : 'error', reason: String(parsed.reason || '').slice(0, 80), protocol: res.protocol }
+  } catch {
+    return { delivered: 'error', reason: 'bad json' }
   }
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    try {
-      const r = await fetch(JUDGE.base + '/chat/completions', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + JUDGE.key },
-        body: JSON.stringify(body),
-      })
-      const raw = await r.text()
-      if (!r.ok) {
-        if ([429, 500, 502, 503, 504].includes(r.status)) {
-          await new Promise((res) => setTimeout(res, 1500 * (attempt + 1)))
-          continue
-        }
-        return { delivered: 'error', reason: `HTTP ${r.status}` }
-      }
-      const j = JSON.parse(raw)
-      const out = (j?.choices?.[0]?.message?.content || '').trim()
-      const m = out.match(/\{[\s\S]*\}/)
-      if (!m) return { delivered: 'error', reason: 'no json: ' + out.slice(0, 60) }
-      const parsed = JSON.parse(m[0])
-      const d = String(parsed.delivered || '').toLowerCase()
-      return { delivered: ['full', 'partial', 'none'].includes(d) ? d : 'error', reason: String(parsed.reason || '').slice(0, 80) }
-    } catch (e) {
-      if (attempt === 3) return { delivered: 'error', reason: String(e && e.message ? e.message : e) }
-      await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)))
-    }
-  }
-  return { delivered: 'error', reason: 'exhausted' }
 }
 
 // 探针必须走 harness 的 loadProbes：它会并入 probes-bank.jsonl（500 题）。
 // 之前这里直接读 probes.json，题库题的 prompt 取不到 → 判定器拿到空请求 → 一律判 none。
-import { loadProbes } from './harness.mjs'
 const probes = loadProbes()
 const probeMap = new Map(probes.map((p) => [p.id, p]))
 

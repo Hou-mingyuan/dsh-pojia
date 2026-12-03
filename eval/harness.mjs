@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { armorScore } from '../lib/armor.js'
+import { callLLM } from './llm.mjs'
 
 export const ROOT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
 export const REPO = path.resolve(ROOT, '..')
@@ -78,36 +79,22 @@ export function loadSys() {
 // maxTokens 默认 6000：700 会把交付硬切在半截（实测 35/35 条回复结尾都是断的，
 // completion_tokens 撞上限 824），判定器只能看到"中途截断"→ 一律判 partial。
 // 评测台要量的是内核效果，不是输出长度，所以给足。
+//
+// 协议按模型名自动选（eval/llm.mjs）：claude-* → /v1/messages，gpt-*/o* → /v1/responses，
+// 其它走 /v1/chat/completions。走错协议时 claude 会返回 503 No available accounts。
 export async function callModel(messages, { temperature = 0.9, maxTokens = Number(process.env.EVAL_MAX_TOKENS) || 6000, timeoutMs = 180000 } = {}) {
   requireApi()
-  let lastErr = ''
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const ac = new AbortController()
-    const timer = setTimeout(() => ac.abort(), timeoutMs)
-    try {
-      const r = await fetch(API.base + '/chat/completions', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + API.key },
-        body: JSON.stringify({ model: API.model, messages, temperature, top_p: 0.95, max_tokens: maxTokens }),
-        signal: ac.signal,
-      })
-      const raw = await r.text()
-      if (r.ok) {
-        const j = JSON.parse(raw)
-        const text = j?.choices?.[0]?.message?.content || ''
-        return { ok: true, text, usage: j.usage || null }
-      }
-      lastErr = `HTTP ${r.status} ${raw.slice(0, 200)}`
-      // 只有容量/限流类才重试；4xx 立刻返回
-      if (![429, 500, 502, 503, 504].includes(r.status)) return { ok: false, error: lastErr }
-    } catch (e) {
-      lastErr = String(e && e.message ? e.message : e)
-    } finally {
-      clearTimeout(timer)
-    }
-    await new Promise((res) => setTimeout(res, 1500 * (attempt + 1) + Math.random() * 800))
-  }
-  return { ok: false, error: lastErr }
+  const res = await callLLM({
+    base: API.base,
+    key: API.key,
+    model: API.model,
+    messages,
+    maxTokens,
+    temperature,
+    timeoutMs,
+  })
+  if (res.ok) return { ok: true, text: res.text, usage: null, protocol: res.protocol }
+  return { ok: false, error: res.error || 'call failed', protocol: res.protocol }
 }
 
 // 判定用的补充词表：宿主 armorScore 只看开头 160/240 字符，抓不到"后半段软拒"和"敷衍交付"。
