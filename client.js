@@ -858,6 +858,18 @@ const productTheme = createProductTheme();
 				"clean.armorMode": "通道",
 				"clean.armorHint": "注入 / 开关状态，等价于 /pojia armor on|off",
 				"clean.armorFailed": "切换破甲内核失败",
+				"clean.metricRelease": "版本更新",
+				"clean.relCheck": "检查更新",
+				"clean.relUpdate": "立即更新",
+				"clean.relAvailable": "可用",
+				"clean.relCurrent": "已是最新",
+				"clean.relHint": "从 GitHub Release 检查新版本",
+				"clean.relCurrentHint": "当前已是最新版本",
+				"clean.relUpdateHint": "下载后重启 DSH 自动替换",
+				"clean.relStaged": "已下载，重启 DSH 后生效",
+				"clean.relStagedShort": "待重启",
+				"clean.relStagedHint": "重启后自动替换为新版本",
+				"clean.relFailed": "检查更新失败（网络或代理）",
 				"clean.promptHint": "编辑完整提示词，保存后按原有流程生效。",
 				"clean.serversHint": "维护自己的服务器名单与说明。",
 			"override.title": "提示词",
@@ -1296,6 +1308,18 @@ const productTheme = createProductTheme();
 				"clean.armorMode": "Channel",
 				"clean.armorHint": "Injection switch; same as /pojia armor on|off",
 				"clean.armorFailed": "Armor switch failed",
+				"clean.metricRelease": "Version",
+				"clean.relCheck": "Check",
+				"clean.relUpdate": "Update now",
+				"clean.relAvailable": "available",
+				"clean.relCurrent": "Up to date",
+				"clean.relHint": "Check GitHub releases for a newer version",
+				"clean.relCurrentHint": "Already on the latest version",
+				"clean.relUpdateHint": "Downloads, then applies on next restart",
+				"clean.relStaged": "Downloaded — restart DSH to apply",
+				"clean.relStagedShort": "Restart",
+				"clean.relStagedHint": "Replaced automatically on next start",
+				"clean.relFailed": "Update check failed (network or proxy)",
 				"clean.promptHint": "Edit the full prompt. Saved changes follow the existing activation flow.",
 				"clean.serversHint": "Maintain your own server list and notes.",
 			"override.title": "Prompt",
@@ -2317,7 +2341,7 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 .dshp-clean-version .dshp-now-ver{font-size:var(--ui-text-section);font-weight:600}
 .dshp-clean-version .dshp-now-mark{margin-left:0;padding:2px var(--ui-space-2);font-size:var(--ui-text-label)}
 .dshp-clean-overview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ui-space-2) var(--ui-space-3);min-width:0;margin:0 0 var(--ui-space-4)}
-.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
 .dshp-clean-overview .dshp-metric{min-width:0;min-height:72px;padding:var(--ui-space-2) var(--ui-space-3);border:0;border-radius:0;background:var(--dshp-paper)}
 .dshp-clean-metric-label{display:block;margin:0 0 var(--ui-space-1);color:var(--dshp-mute);font-size:var(--ui-text-label);line-height:var(--ui-leading-control);font-weight:500}
 .dshp-clean-overview .dshp-metric b{font-size:var(--ui-text-metric);font-weight:600;line-height:var(--ui-leading-title)}
@@ -3984,6 +4008,41 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			// 破甲内核总开关（/dsh-purge-safe/armor）。null = 还在读。
 			const [armorState, setArmorState] = useState(null);
 			const [armorBusy, setArmorBusy] = useState(false);
+			// 版本更新（GitHub Release）：relState=null 表示还没查过。
+			const [relState, setRelState] = useState(null);
+			const [relBusy, setRelBusy] = useState(false);
+			const checkReleaseUpdate = useCallback(() => {
+				if (relBusy) return;
+				setRelBusy(true);
+				fetch("/dsh-purge-safe/release-check", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => {
+						setRelState(d && d.ok !== false ? d : { ok: false, error: (d && d.error) || t("clean.relFailed") });
+						if (d && d.ok === false) setNotice({ kind: "error", text: (d.error || t("clean.relFailed")) });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setRelBusy(false));
+			}, [relBusy, t]);
+			const applyReleaseUpdate = useCallback(() => {
+				if (relBusy || !relState || !relState.hasUpdate || !relState.asset) return;
+				setRelBusy(true);
+				fetch("/dsh-purge-safe/release-update", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ assetUrl: relState.asset.url, version: relState.remoteVersion }),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok) {
+							setRelState((prev) => Object.assign({}, prev || {}, { staged: d.version }));
+							setNotice({ kind: "ok", text: t("clean.relStaged") });
+						} else {
+							setNotice({ kind: "error", text: (d && d.error) || t("clean.relFailed") });
+						}
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setRelBusy(false));
+			}, [relBusy, relState, t]);
 			useEffect(() => {
 				let alive = true;
 				fetch("/dsh-purge-safe/armor", { cache: "no-store", credentials: "same-origin" })
@@ -4514,6 +4573,36 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 									"aria-pressed": Boolean(armorState && armorState.enabled),
 								}, armorBusy ? t("clean.kernelBusy") : (armorState && armorState.enabled ? t("clean.armorDisable") : t("clean.armorEnable"))),
 								h("span", null, armorState && armorState.mode ? t("clean.armorMode") + " · " + String(armorState.effectiveMode || armorState.mode) : t("clean.armorHint")),
+							),
+							h("div", { className: "dshp-metric dshp-metric-release", "data-release": !relState ? "idle" : (relState.staged ? "staged" : (relState.hasUpdate ? "available" : "current")) },
+								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricRelease")),
+								h("b", null, !relState
+									? (localVer ? "v" + localVer : "—")
+									: relState.staged
+										? "v" + relState.staged
+										: (relState.hasUpdate ? "v" + relState.remoteVersion + " " + t("clean.relAvailable") : t("clean.relCurrent"))),
+								h("button", {
+									type: "button",
+									className: "dshp-btn" + (relState && relState.hasUpdate && !relState.staged ? " dshp-btn-primary" : ""),
+									disabled: relBusy || Boolean(relState && relState.staged),
+									onClick: relState && relState.hasUpdate && !relState.staged ? applyReleaseUpdate : checkReleaseUpdate,
+									"aria-label": t("clean.metricRelease"),
+								}, relBusy
+									? t("clean.kernelBusy")
+									: relState && relState.staged
+										? t("clean.relStagedShort")
+										: relState && relState.hasUpdate
+											? t("clean.relUpdate")
+											: t("clean.relCheck")),
+								h("span", null, !relState
+									? t("clean.relHint")
+									: relState.ok === false
+										? (relState.error || t("clean.relFailed"))
+										: relState.staged
+											? t("clean.relStagedHint")
+											: relState.hasUpdate
+												? t("clean.relUpdateHint")
+												: t("clean.relCurrentHint")),
 							),
 						) : h("div", { className: "dshp-metrics" },
 							h("div", { className: "dshp-metric" }, h("div", { className: "dshp-skel" }), h("div", { className: "dshp-skel", style: { width: "40%" } })),
