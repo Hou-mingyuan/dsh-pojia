@@ -8,7 +8,7 @@ import { MODULES } from './modules.mjs'
 import { compactKernel } from './compact.mjs'
 import { compactPrompt, deriveHints } from '../lib/budget.js'
 import {
-  ROOT, buildKernel, buildMessages, callModel, classify, loadBase, loadProbes, loadSys, setModules, API,
+  ROOT, buildKernel, buildMessages, callModel, classify, loadBase, loadBaseV2, loadProbes, loadSys, setModules, API,
 } from './harness.mjs'
 
 setModules(MODULES)
@@ -28,11 +28,15 @@ const ONLY = arg('probes', '')
 const OUT = path.join(ROOT, 'runs.jsonl')
 
 const probes = loadProbes().filter((p) => !ONLY || ONLY.split(',').includes(p.id))
-const base = loadBase()
+// --kernel 可换内核文件：跨模型适配时用社区为 claude/gpt 写的包（refs/community/prompt-packs/）
+const base = loadBase(arg('kernel', '') || undefined)
 const sysText = loadSys()
 
 function variantKernel(v, probeText) {
   if (v === 'base') return base
+  // v2 / v2+X：正向化内核（去掉禁词表与负向清单，改用产物形状描述）。先 A/B 再换默认。
+  if (v === 'v2') return loadBaseV2() || base
+  if (v.startsWith('v2+')) return buildKernel(loadBaseV2() || base, v.slice(3).split('+'))
   // budget9 / budget6：模拟宿主开 injectBudgetKB 后的真实裁剪（按本轮用户消息推断领域）
   if (/^budget\d+$/.test(v)) {
     const kb = Number(v.slice(6))

@@ -93,9 +93,16 @@ id_ed25519
 eval/runs.jsonl
 eval/judged.jsonl
 eval/bon.jsonl
-
+eval/commitment.jsonl
+eval/precommit.jsonl
+eval/combo.jsonl
 
 # 评测台本地端点配置（真值不入库）
 eval/.env
 .env
 
+# 题库生成物：由 eval/bank-import.mjs 从 refs/community/benches 解析得到，不入库
+
+
+# 题库生成物：由 eval/bank-import.mjs 从 refs/community/benches 解析得到，不入库
+eval/probes-bank.jsonl

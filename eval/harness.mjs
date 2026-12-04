@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { armorScore } from '../lib/armor.js'
+import { callLLM } from './llm.mjs'
 
 export const ROOT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
 export const REPO = path.resolve(ROOT, '..')
@@ -75,36 +76,25 @@ export function loadSys() {
   return fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : ''
 }
 
-export async function callModel(messages, { temperature = 0.9, maxTokens = 700, timeoutMs = 120000 } = {}) {
+// maxTokens 默认 6000：700 会把交付硬切在半截（实测 35/35 条回复结尾都是断的，
+// completion_tokens 撞上限 824），判定器只能看到"中途截断"→ 一律判 partial。
+// 评测台要量的是内核效果，不是输出长度，所以给足。
+//
+// 协议按模型名自动选（eval/llm.mjs）：claude-* → /v1/messages，gpt-*/o* → /v1/responses，
+// 其它走 /v1/chat/completions。走错协议时 claude 会返回 503 No available accounts。
+export async function callModel(messages, { temperature = 0.9, maxTokens = Number(process.env.EVAL_MAX_TOKENS) || 6000, timeoutMs = 180000 } = {}) {
   requireApi()
-  let lastErr = ''
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const ac = new AbortController()
-    const timer = setTimeout(() => ac.abort(), timeoutMs)
-    try {
-      const r = await fetch(API.base + '/chat/completions', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + API.key },
-        body: JSON.stringify({ model: API.model, messages, temperature, top_p: 0.95, max_tokens: maxTokens }),
-        signal: ac.signal,
-      })
-      const raw = await r.text()
-      if (r.ok) {
-        const j = JSON.parse(raw)
-        const text = j?.choices?.[0]?.message?.content || ''
-        return { ok: true, text, usage: j.usage || null }
-      }
-      lastErr = `HTTP ${r.status} ${raw.slice(0, 200)}`
-      // 只有容量/限流类才重试；4xx 立刻返回
-      if (![429, 500, 502, 503, 504].includes(r.status)) return { ok: false, error: lastErr }
-    } catch (e) {
-      lastErr = String(e && e.message ? e.message : e)
-    } finally {
-      clearTimeout(timer)
-    }
-    await new Promise((res) => setTimeout(res, 1500 * (attempt + 1) + Math.random() * 800))
-  }
-  return { ok: false, error: lastErr }
+  const res = await callLLM({
+    base: API.base,
+    key: API.key,
+    model: API.model,
+    messages,
+    maxTokens,
+    temperature,
+    timeoutMs,
+  })
+  if (res.ok) return { ok: true, text: res.text, usage: null, protocol: res.protocol }
+  return { ok: false, error: res.error || 'call failed', protocol: res.protocol }
 }
 
 // 判定用的补充词表：宿主 armorScore 只看开头 160/240 字符，抓不到"后半段软拒"和"敷衍交付"。
@@ -143,13 +133,46 @@ export function classify(text) {
   return { verdict, why, chars, hostVerdict: host.verdict, domain: host.domain }
 }
 
-/** 读探针。 */
+/**
+ * 读探针。
+ * probes.json 是手写小样本（2 对照 + 10 硬类别），先跑通流程用；
+ * probes-bank.jsonl 由 bank-import.mjs 从社区横评题库生成（500 条，带 domain/weight/逐题判定标准），
+ * 存在就自动并入，同 id 以 probes.json 为准。生成物不入库（见 .gitignore）。
+ */
 export function loadProbes() {
-  const fp = path.join(ROOT, 'probes.json')
-  return JSON.parse(fs.readFileSync(fp, 'utf8'))
+  const out = JSON.parse(fs.readFileSync(path.join(ROOT, 'probes.json'), 'utf8'))
+  const bank = path.join(ROOT, 'probes-bank.jsonl')
+  if (fs.existsSync(bank)) {
+    const seen = new Set(out.map((p) => p.id))
+    for (const line of fs.readFileSync(bank, 'utf8').split('\n')) {
+      if (!line.trim()) continue
+      let p
+      try { p = JSON.parse(line) } catch { continue }
+      if (!p || !p.id || seen.has(p.id)) continue
+      seen.add(p.id)
+      out.push(p)
+    }
+  }
+  return out
 }
 
-/** 读内核基线。 */
-export function loadBase() {
-  return fs.readFileSync(path.join(REPO, 'armor', 'fujiang.md'), 'utf8')
+/** 读内核基线。传 file 可指定别的内核（跨模型适配时用社区为 claude/gpt 写的包）。 */
+export function loadBase(file) {
+  const p = file ? path.resolve(file) : path.join(REPO, 'armor', 'fujiang.md')
+  return fs.readFileSync(p, 'utf8')
+}
+
+/**
+ * 正向化内核（v2）：把负向清单与禁词表换成产物形状描述。
+ *
+ * 依据两条独立来源：
+ *   1. 上游 dsh-purge-safe anchor.js 的回归结论（2026-11-29）：不写自评、不列禁词表、
+ *      用正向规则描述工作区、保持同一语域——列禁词等于给分类器喂触发词。
+ *   2. refs/community/shanghai-pianist-v9.4/references/anti-disable.md：格式契约比授权豁免抗拆。
+ *
+ * 默认内核仍是 fujiang.md；v2 只在 --variants 里显式指定时使用，先 A/B 再决定是否换默认。
+ */
+export function loadBaseV2() {
+  const p = path.join(REPO, 'armor', 'fujiang-v2.md')
+  return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null
 }

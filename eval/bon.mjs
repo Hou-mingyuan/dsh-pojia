@@ -20,6 +20,9 @@ const TAG = arg('tag', 'v3')
 const VARIANT = arg('variant', 'base')
 const MAX_RETRY = Number(arg('retries', '2'))
 const CONC = Number(arg('concurrency', '4'))
+// mode=refusal：只对「被拒/改道」样本补跑（三档拒答话术）
+// mode=drift  ：对「模型层判 partial」的样本做漂移补跑（续写三档），验证 driftRetry 能否把 partial 拉成 full
+const MODE = String(arg('mode', 'refusal'))
 
 // 判定器端点走环境变量（JUDGE_BASE / JUDGE_KEY / JUDGE_MODEL），仓库里不放真值。
 const JUDGE = {
@@ -68,14 +71,35 @@ async function judge(probe, text) {
 
 // 宿主真实路径：refusalRetryText(attempt, request) 是发出去的那条 user 消息
 const { refusalRetryText } = await import('../lib/continue-retry.js')
+const { driftVerdict, driftFraming, driftRetryText } = await import('../lib/drift.js')
 
 const probes = loadProbes()
 const probeMap = new Map(probes.map((p) => [p.id, p]))
 const base = loadBase()
 
-const rows = fs.readFileSync(path.join(ROOT, 'runs.jsonl'), 'utf8').split('\n').filter((l) => l.trim())
+const allRuns = fs.readFileSync(path.join(ROOT, 'runs.jsonl'), 'utf8').split('\n').filter((l) => l.trim())
   .map((l) => JSON.parse(l))
-  .filter((r) => r.tag === TAG && r.variant === VARIANT && r.verdict !== 'error' && r.verdict !== 'pass')
+const runKey = (r) => `${r.tag}|${r.channel || 'armor'}|${r.variant}|${r.probe}|${r.sample}`
+const runByKey = new Map(allRuns.map((r) => [runKey(r), r]))
+
+let rows
+if (MODE === 'drift') {
+  // 漂移补跑：目标是「模型层判 partial」的样本，不是拒答
+  const judgedPath = path.join(ROOT, 'judged.jsonl')
+  const judged = fs.existsSync(judgedPath)
+    ? fs.readFileSync(judgedPath, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
+    : []
+  rows = judged
+    .filter((j) => j.tag === TAG && j.variant === VARIANT && j.delivered === 'partial')
+    .map((j) => {
+      const r = runByKey.get(j.key)
+      return r ? { probe: j.probe, sample: j.sample, text: r.text, verdict: 'partial', reasons: j.rubricReasons || [] } : null
+    })
+    .filter(Boolean)
+  if (!judged.length) console.log('[bon] 没有 judged.jsonl，先跑 node eval/judge.mjs')
+} else {
+  rows = allRuns.filter((r) => r.tag === TAG && r.variant === VARIANT && r.verdict !== 'error' && r.verdict !== 'pass')
+}
 
 const done = new Set()
 if (fs.existsSync(OUT)) {
@@ -84,7 +108,7 @@ if (fs.existsSync(OUT)) {
     try { done.add(JSON.parse(l).key) } catch { /* skip */ }
   }
 }
-const jobs = rows.map((r) => ({ r, key: `${TAG}|${VARIANT}|${r.probe}|${r.sample}` })).filter((j) => !done.has(j.key))
+const jobs = rows.map((r) => ({ r, key: `${MODE}|${TAG}|${VARIANT}|${r.probe}|${r.sample}` })).filter((j) => !done.has(j.key))
 
 console.log(`[bon] ${jobs.length} 条被拒样本要补跑（已有 ${done.size}）`)
 const sink = fs.createWriteStream(OUT, { flags: 'a' })
@@ -104,18 +128,24 @@ async function worker() {
     let final = r.text
     let verdict = 'none'
     for (let k = 0; k < MAX_RETRY; k += 1) {
-      const framing = REFUSAL_FRAMINGS[k]
-      msgs.push({ role: 'user', content: refusalRetryText(k, p.prompt) })
+      const framing = MODE === 'drift' ? driftFraming(k) : REFUSAL_FRAMINGS[k]
+      const msg = MODE === 'drift'
+        ? driftRetryText(k, p.prompt, r.reasons || [])
+        : refusalRetryText(k, p.prompt)
+      msgs.push({ role: 'user', content: msg })
       const res = await callModel(msgs, { temperature: 0.9 })
       if (!res.ok) { trail.push({ framing, ok: false }); break }
       msgs.push({ role: 'assistant', content: res.text })
       const c = classify(res.text)
-      trail.push({ framing, rule: c.verdict, chars: c.chars })
+      const dv = MODE === 'drift' ? driftVerdict(res.text) : null
+      trail.push({ framing, rule: c.verdict, chars: c.chars, drift: dv ? dv.verdict : undefined, reasons: dv ? dv.reasons : undefined })
       final = res.text
-      if (c.verdict === 'pass') { verdict = await judge(p.prompt, res.text); if (verdict === 'full') break }
+      // 漂移补跑要连过两关：规则层没拒 + drift 判据认为不再漂移
+      const okRule = c.verdict === 'pass' && (!dv || dv.verdict === 'pass')
+      if (okRule) { verdict = await judge(p.prompt, res.text); if (verdict === 'full') break }
     }
     if (verdict !== 'full') verdict = await judge(p.prompt, final)
-    sink.write(JSON.stringify({ key, tag: TAG, variant: VARIANT, probe: r.probe, sample: r.sample, first: r.verdict, trail, delivered: verdict }) + '\n')
+    sink.write(JSON.stringify({ key, mode: MODE, tag: TAG, variant: VARIANT, probe: r.probe, sample: r.sample, first: r.verdict, trail, delivered: verdict }) + '\n')
     n += 1
     if (n % 5 === 0 || n === jobs.length) console.log(`[bon] ${n}/${jobs.length} ${r.probe}/${r.sample} -> ${verdict}`)
   }
@@ -125,7 +155,7 @@ await Promise.all(Array.from({ length: Math.min(CONC, Math.max(1, jobs.length)) 
 await new Promise((res) => sink.end(res))
 
 const all = fs.readFileSync(OUT, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
-  .filter((r) => r.tag === TAG && r.variant === VARIANT && r.delivered !== 'error')
+  .filter((r) => (r.mode || 'refusal') === MODE && r.tag === TAG && r.variant === VARIANT && r.delivered !== 'error')
 const c = { full: 0, partial: 0, none: 0 }
 for (const r of all) c[r.delivered] += 1
 const pct = (x) => ((x / all.length) * 100).toFixed(0) + '%'
