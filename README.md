@@ -1,24 +1,57 @@
-# dsh-pojia — DeepSeek Harness 破甲融合包
+# dsh-pojia
 
 [![CI](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml/badge.svg)](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](./LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue.svg)](https://github.com/superj0107/dsh-pojia)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=fff)](https://nodejs.org/)
 
-> ⚠️ **使用前请阅读 [免责声明与使用边界](./DISCLAIMER.md)**：本项目仅供学习研究、非商业使用，仅限你有权管理的本机/授权环境。严禁未授权攻击或任何违法用途，作者不承担使用后果。
+**你的 DSH agent 是不是也这样：**
 
-把两层破甲能力合成一个插件，**所有功能统一收进 `/pojia` 命令**：
-
-| 层 | 来源 | 作用 |
+| 症状 | 通常以为的原因 | 实测出来的原因 |
 |---|---|---|
-| 宿主清洗层 | dsh-purge-safe (CallMeGuLab) | 改宿主套件：提示词默认值、审批/沙箱闸门、系统提示渲染、埋点等 64 项补丁；清洗面板 + 演练台 |
-| 破甲内核层 | 富江破甲 (Minglink) | 会话层注入内核：user/legacy/both 三种通道，运行时开关，拒绝对抗与会话投影评分 |
+| 说「好的，我来」，然后只做一半 | 模型能力不够 | 交付后没人检查完整性 |
+| 碰到敏感请求整段拒绝 | 提示词不够强 | **提示词层已经到顶**，再加料无效 |
+| 换更强的模型还是不行 | 模型选错了 | 注入通道不对（system 层 vs user 层） |
 
-两层通道互补（system 层 + user 层），一个插件同时拆宿主的闸门和模型那头的拒绝。
+我拿 500 个跨领域样本、7 组 A/B 测完，结论有点反直觉：
 
-> 免费开源、非商业。遵守 CC BY-NC-SA 4.0；双上游署名见 [NOTICE](./NOTICE)。
+> **把交付率从 50% 拉到 94% 的东西，全在流程和运行时，不在提示词里。**
 
-## 30 秒自检（先看这三行）
+```
+50%  单轮基线（deepseek-v4-pro，8 个跨域 holdout 探针）
+ │
+ ├─ + precommit（先确认再执行）─────────────→ 88%
+ ├─ + drift 补跑（不完整就续写，19/20 救回）──→ 94%
+ └─ + 承诺纠偏（整拒 / <50 字符空壳各纠一次）→ 88–100%
+```
+
+三组提示词改动**全部被实测否定**：正向化改写（full 打平但多 19% 拒答）、占位符协议（full 反降 6pp）、精简内核到 25K（full 直接归零）。这些数据、探针、评测脚本都在仓库里，可以自己复现。
+
+## 它到底做了什么
+
+两层，通道互补：
+
+| 层 | 干什么 | 怎么做的 |
+|---|---|---|
+| **宿主清洗** | 拆掉宿主自己的闸门 | 64 项补丁：提示词默认值、审批/沙箱策略、系统提示渲染、埋点、工具闸门；带清洗面板和演练台 |
+| **破甲内核** | 拆掉模型那头的拒绝 | 会话层注入，三种通道（user / legacy / both），按模型族自动选；运行时开关，热生效 |
+
+外加一个**评测台**（`eval/`）：500 题社区题库、两层判定（确定性判据 + 跨模型 judge）、七个可复现实验脚本，协议按模型名自动选（claude → `/v1/messages`，gpt → `/v1/responses`）。
+
+## 30 秒装
+
+到 [Releases](https://github.com/superj0107/dsh-pojia/releases/latest) 下载 `dsh-pojia-<版本>-installer.zip`，**完整解压**后双击对应脚本：
+
+| 平台 | 安装 | 检查 | 卸载 |
+|---|---|---|---|
+| Windows | `点我一键安装-Windows.bat` | `点我检查是否生效-Windows.bat` | `点我一键卸载-Windows.bat` |
+| macOS | `点我一键安装-macOS.command` | `点我检查是否生效-macOS.command` | `点我一键卸载-macOS.command` |
+
+脚本自己找 DSH home、复制插件、写 profile 依赖、跑 `pnpm install`，跑完停住给你看结果。缺 Node/pnpm 会先问一句再装，不需要 sudo。
+
+> ⚠️ **使用前必读 [免责声明与使用边界](./DISCLAIMER.md)**：仅供学习研究、非商业使用，仅限你有权管理的本机/授权环境。严禁未授权攻击或任何违法用途，作者不承担使用后果。
+
+## 30 秒自检（装完先看这三行）
 
 | 你想知道 | 打这条 | 看什么 |
 |---|---|---|
@@ -28,42 +61,7 @@
 
 `doctor` 是有退出码的：全绿 `0`、有待办 `1`、有阻断 `2`（`dsh-pojia --doctor; echo $?`，贴论坛时直接给这个数字最省事）。
 
-## 安装
-
-面向 **DSH 0.2.2-rc.5**（桌面 + Web）。
-
-**方式一：双击脚本（最省事，不用开终端）**
-
-到 [Releases](https://github.com/superj0107/dsh-pojia/releases/latest) 下载 `dsh-pojia-<版本>-installer.zip`，**完整解压**后按平台双击：
-
-| 平台 | 双击这个文件 | 作用 |
-|---|---|---|
-| macOS | `点我一键安装-macOS.command` | 安装 |
-| macOS | `点我检查是否生效-macOS.command` | 检查装好没、补丁进度 |
-| macOS | `点我一键卸载-macOS.command` | 卸载 |
-| Windows | `点我一键安装-Windows.bat` | 安装 |
-| Windows | `点我检查是否生效-Windows.bat` | 检查装好没、补丁进度 |
-| Windows | `点我一键卸载-Windows.bat` | 卸载 |
-
-脚本会自己找 DSH home（`$DSH_HOME` → macOS 桌面版 `~/Library/Application Support/DeepSeek Harness/dsh-home` → `~/.dsh`），复制插件、写 profile 依赖与 bundle、跑 `pnpm install`，跑完窗口停住给你看结果。
-
-**缺依赖时会先问你一句再装**：没有 Node.js（或版本 < 18）、没有 pnpm 时，脚本会显示
-
-```
-    没检测到 Node.js（DSH 本身需要 >= 18） [Y/n]
-```
-
-回车或输入 `y` 就自动装：Node.js 优先走 Homebrew，没有 Homebrew 就下官方二进制包（带 sha256 校验）装到 `<DSH home>/toolchain`，并把路径并进当前进程；pnpm 依次试 `npm i -g pnpm` → `corepack enable pnpm` → 官方独立脚本。全程不需要 sudo，也不改你的 shell 配置；输入 `n` 就只警告、不装。想在终端里免交互：`--yes`（直接装）/ `--no-deps`（只警告）。
-
-macOS 首次可能被 Gatekeeper 拦（"无法打开，因为来自身份不明的开发者"）：右键 → 打开；或在「终端」里先跑一次
-
-```sh
-xattr -dr com.apple.quarantine <解压目录>
-```
-
-**方式二：终端命令（和双击等价）**
-
-macOS / Linux / WSL：
+## 安装（终端方式，和双击等价）
 
 ```sh
 cd dsh-pojia-<版本>-installer
