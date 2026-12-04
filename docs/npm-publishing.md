@@ -72,3 +72,40 @@
 - **发布前先确认 2FA 是真启用的**：`npm login --auth-type=web` 如果跳 `/escalate/otp` 要 email 码，就是没启用。
 - **ego/自动化浏览器过不了 Cloudflare**，npm 网页操作要在真人浏览器里做。
 - staged 的孤儿状态 npm 自己不一致（包页说等待审核、Staged Packages 说没有），别在这上面耗时间，直接 `unpublish` 清掉重发。
+
+## 七、账号临时封禁（2026-12-04 实测）
+
+短时间内在 npm 上连续做敏感操作（配 2FA → 生成 bypass token → publish → unpublish → trust → 改版本重发 → stage publish），第 6 次左右触发风控：
+
+```
+403 Forbidden - POST /-/stage/package/dsh-pojia
+  Your account has been temporarily suspended due to a recent security-sensitive action.
+```
+
+**这不是权限问题，是风控封禁**，等它自己解除（通常几小时到 24 小时）。期间**不要反复重试**，重试可能延长封禁。
+
+### 解除后的推荐顺序（一次做完，别再试探）
+
+```
+1. 先解决 workflow 文件的推送权限
+   终端：gh auth refresh -h github.com -s workflow
+   （gh token 默认只有 repo/gist/read:org/admin:public_key，没有 workflow 时
+     GitHub 直接拒绝任何 .github/workflows/ 的增改）
+
+2. 推 .github/workflows/npm-publish.yml（本仓库已写好，等 scope）
+
+3. 配 Trusted Publisher（注意顺序：workflow 必须先存在于 GitHub，
+   否则 npm 的 POST /-/package/<pkg>/trust 返回 400）
+   npm trust github dsh-pojia --repo superj0107/dsh-pojia --file npm-publish.yml --yes
+
+4. 仓库变量 NPM_TRUSTED_PUBLISHER=true
+
+5. 推 tag → CI 用 OIDC 发布（不需要 2FA，也不受 2027 限制）
+```
+
+### 为什么不能靠 `npm publish` 手动发
+
+账号用 security key 时，`npm publish` / `unpublish` / `trust` 每次都要 **WebAuthn 断言**。CLI 拿不到断言（key 在手机上，电脑无平台认证器），而 npm 把 EOTP 的授权 URL 脱敏成 `***`（终端和日志里都是），外部无法代点。
+
+**唯一的 CLI 变通**：在**真实 TTY 终端窗口**里跑（`Start-Process powershell -NoExit`），npm 会自己把 URL 交给浏览器；但这仍然要求用户当场点授权，且每次操作都要点一次。
+
