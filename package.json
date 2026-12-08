@@ -74,6 +74,8 @@
     "build:client": "node scripts/build-client.mjs",
     "test": "node scripts/run-tests.mjs",
     "gate": "node scripts/gate.mjs",
+    "release-gate": "node scripts/release-gate.mjs",
+    "provenance": "node scripts/check-armor-provenance.mjs",
     "evolve": "node scripts/evolve.mjs",
     "intel": "node scripts/evolve.mjs check"
   },

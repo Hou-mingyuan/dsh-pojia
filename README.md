@@ -322,11 +322,25 @@ presets/ skills/  预设与技能
 ## 开发者：本地门禁
 
 ```bash
-npm run gate     # 语法检查 + 48 项单测 + 协同自检(30) + 子代理自检(14)，三平台行为一致
-npm test         # 只跑单测
+npm run gate          # 语法 + 内核溯源 + 决策记录 + 单测 + 四项自检 + install 冒烟
+npm test              # 只跑单测
+npm run provenance    # 只查内核文本有没有被改过而没重录锁
+npm run release-gate  # 发布判据：交付率 / 拒答率 / 成本 / 篇幅 / 弱域，8 条全过才合入
 ```
 
-Windows 与 Linux/Node 18（WSL2）都已实测 4/4 通过；macOS 走 GitHub CI matrix。
+**三条门禁各有分工，不要混**：
+
+| 命令 | 什么时候跑 | 拦什么 |
+|---|---|---|
+| `npm run gate` | 每次提交 | 语法、单测、自检、内核漂移、决策记录格式 |
+| `npm run release-gate` | 改内核 / 改通道 / 改补跑策略之后 | 效果退化、成本上升、篇幅缩水、弱域跌破下限 |
+| `npm run provenance` | 改了 `armor/` 下任何文件之后 | 文本改了但没重录 `armor/provenance.lock.json` |
+
+发布判据的数值在 `eval/criteria.json`，口径说明见 [docs/release-criteria.md](./docs/release-criteria.md)。基线用分层抽样从 500 题题库取（`node eval/sample-baseline.mjs --per-domain 8`），不是手写探针——手写探针单域只有 1–2 条，判据的置信区间宽到没有意义。
+
+**决策记录**在 [docs/decisions/](./docs/decisions/)，只记「为什么这么选、放弃了什么」。分类是封闭集合，`scripts/check-decisions.mjs` 会拦不合规的记录。
+
+Windows 与 Linux/Node 18（WSL2）都已实测通过；macOS 走 GitHub CI matrix。
 
 ## 社区
 

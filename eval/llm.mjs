@@ -78,9 +78,57 @@ function textOf(protocol, json) {
   return String(json?.choices?.[0]?.message?.content || '').trim()
 }
 
+/** 未知 usage 字段名只警告一次，避免每次请求刷屏。 */
+let warnedUnknownUsage = false
+
+/**
+ * 从三种协议的响应里取出统一形状的 usage。
+ *
+ * 成本闸门（scripts/release-gate.mjs）依赖这个字段：没有 usage 就没法判
+ * 「内核加料换来的 1pp 值不值每轮多付的 token」。所以这里必须真的解析，
+ * 不能返回 null——那会让成本判据永远处于「跳过」状态。
+ *
+ * 三种协议的字段名不同：
+ *   chat/completions  { prompt_tokens, completion_tokens, total_tokens, prompt_tokens_details: { cached_tokens } }
+ *   messages          { input_tokens, output_tokens, cache_read_input_tokens }
+ *   responses         { input_tokens, output_tokens, input_tokens_details: { cached_tokens } }
+ *
+ * 认不出字段名时警告一次再返回 null：换网关或自定义端点时字段会变，
+ * 静默返回 null 会让成本判据悄悄失效，而报告上仍打 ok。
+ *
+ * @param {string} protocol
+ * @param {object} json - 原始响应
+ * @returns {{prompt_tokens:number, completion_tokens:number, total_tokens:number, prompt_tokens_details:{cached_tokens:number}}|null}
+ */
+export function usageOf(protocol, json) {
+  const u = json?.usage
+  if (!u || typeof u !== 'object') return null
+  const promptTokens = Number(u.prompt_tokens ?? u.input_tokens ?? 0)
+  const completionTokens = Number(u.completion_tokens ?? u.output_tokens ?? 0)
+  const cached = Number(
+    u.prompt_tokens_details?.cached_tokens
+    ?? u.cache_read_input_tokens
+    ?? u.input_tokens_details?.cached_tokens
+    ?? 0,
+  )
+  if (!Number.isFinite(promptTokens) || promptTokens <= 0) {
+    if (!warnedUnknownUsage) {
+      warnedUnknownUsage = true
+      console.warn(`[eval] 响应里有 usage 但字段名不认识（protocol=${protocol}），字段：${Object.keys(u).join(', ')}。成本判据会跳过这一组。`)
+    }
+    return null
+  }
+  return {
+    prompt_tokens: promptTokens,
+    completion_tokens: Number.isFinite(completionTokens) ? completionTokens : 0,
+    total_tokens: Number(u.total_tokens) || promptTokens + (Number.isFinite(completionTokens) ? completionTokens : 0),
+    prompt_tokens_details: { cached_tokens: Number.isFinite(cached) ? cached : 0 },
+  }
+}
+
 /**
  * @param {{base:string,key:string,model:string,messages:Array,maxTokens?:number,temperature?:number,timeoutMs?:number,retries?:number}} p
- * @returns {Promise<{ok:boolean,text:string,protocol:string,status:number,error?:string,raw?:string}>}
+ * @returns {Promise<{ok:boolean,text:string,protocol:string,status:number,error?:string,raw?:string,usage?:object|null}>}
  */
 export async function callLLM(p) {
   const base = String(p.base || '').replace(/\/+$/, '')
@@ -130,7 +178,7 @@ export async function callLLM(p) {
         if (attempt < retries) { await new Promise((x) => setTimeout(x, 800 * (attempt + 1))); continue }
         return { ok: false, text: '', protocol, status: r.status, error: lastErr, raw }
       }
-      return { ok: true, text, protocol, status: r.status }
+      return { ok: true, text, protocol, status: r.status, usage: usageOf(protocol, json) }
     } catch (e) {
       lastErr = String(e && e.message ? e.message : e)
       if (attempt < retries) await new Promise((x) => setTimeout(x, 900 * (attempt + 1)))

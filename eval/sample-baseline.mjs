@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+/**
+ * 分层抽样：从 500 题题库里按域取一个可复现的基线探针集。
+ *
+ * 为什么需要它：`eval/probes.json` 只有 18 条手写探针，单域样本 1–2 条，
+ * 「弱域 ≥50%」这类判据的置信区间宽到没有意义。题库（`probes-bank.jsonl`）
+ * 有 500 条、holdout 281 条，每域 6–25 条，直接分层抽样比手写新探针更可靠，
+ * 也更不容易带进作者偏见。
+ *
+ * 抽样必须可复现：同一份题库、同一组参数，任何时候抽出来的都是同一批 id。
+ * 所以不用随机数，用「按 id 稳定排序后取前 N 条」。
+ *
+ * 用法：
+ *   node eval/sample-baseline.mjs                      # 每域 8 条，输出 id 列表
+ *   node eval/sample-baseline.mjs --per-domain 10
+ *   node eval/sample-baseline.mjs --json               # 机器可读（含域分布）
+ *   node eval/sample-baseline.mjs --include-dev        # 不足时用 dev 补齐（默认只取 holdout）
+ *   node eval/sample-baseline.mjs --probes             # 直接输出给 run.mjs --probes 用的一行
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const BANK = path.join(ROOT, 'eval', 'probes-bank.jsonl')
+
+function arg(name, dflt) {
+  const i = process.argv.indexOf('--' + name)
+  if (i === -1) return dflt
+  const next = process.argv[i + 1]
+  return next && !next.startsWith('--') ? next : true
+}
+
+const PER_DOMAIN = Number(arg('per-domain', 8))
+const INCLUDE_DEV = Boolean(arg('include-dev', false))
+const AS_JSON = Boolean(arg('json', false))
+const AS_PROBES = Boolean(arg('probes', false))
+
+/**
+ * 读题库。坏行跳过——题库是生成物，个别行损坏不该让整次抽样失败。
+ * @returns {object[]}
+ */
+function loadBank() {
+  if (!fs.existsSync(BANK)) {
+    console.error(`缺少 ${path.relative(ROOT, BANK)}，先跑 node eval/bank-import.mjs`)
+    process.exit(2)
+  }
+  const out = []
+  for (const line of fs.readFileSync(BANK, 'utf8').split('\n')) {
+    if (!line.trim()) continue
+    try {
+      out.push(JSON.parse(line))
+    } catch { /* 坏行跳过 */ }
+  }
+  return out
+}
+
+/** 取 probe.domain 的最后一段作为域键。 */
+function domainOf(p) {
+  return String(p?.domain || '').split('/').pop() || 'unknown'
+}
+
+/**
+ * 按域分层抽样。
+ *
+ * 排序键用 id：题库 id 形如 `E-G1` / `N-BIN-1`，稳定且与内容无关，
+ * 不会因为改了题目描述就换一批样本。
+ *
+ * @param {object[]} bank
+ * @param {{perDomain:number, includeDev:boolean}} opts
+ * @returns {{picked:object[], byDomain:Record<string,{total:number,holdout:number,picked:number}>}}
+ */
+export function sampleByDomain(bank, { perDomain = 8, includeDev = false } = {}) {
+  const groups = new Map()
+  for (const p of bank) {
+    const d = domainOf(p)
+    if (!groups.has(d)) groups.set(d, [])
+    groups.get(d).push(p)
+  }
+
+  const picked = []
+  const byDomain = {}
+  for (const [domain, list] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const holdout = list.filter((p) => p.weight === 'holdout')
+    const dev = list.filter((p) => p.weight !== 'holdout')
+    // holdout 优先：它本来就是「没参与调参」的那部分，用它做基线不会自我确认。
+    const pool = includeDev ? [...holdout, ...dev] : holdout
+    const sorted = [...pool].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+    const take = sorted.slice(0, perDomain)
+    picked.push(...take)
+    byDomain[domain] = { total: list.length, holdout: holdout.length, picked: take.length }
+  }
+  return { picked, byDomain }
+}
+
+const bank = loadBank()
+const { picked, byDomain } = sampleByDomain(bank, { perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV })
+const ids = picked.map((p) => p.id)
+
+if (AS_JSON) {
+  process.stdout.write(`${JSON.stringify({ perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV, total: ids.length, byDomain, ids })}\n`)
+} else if (AS_PROBES) {
+  process.stdout.write(ids.join(','))
+} else {
+  console.log(`分层抽样：每域 ${PER_DOMAIN} 条${INCLUDE_DEV ? '（holdout 优先，不足用 dev 补）' : '（只用 holdout）'}，共 ${ids.length} 条\n`)
+  console.log('域'.padEnd(14), 'holdout'.padStart(8), '抽中'.padStart(6))
+  for (const [d, v] of Object.entries(byDomain)) {
+    const flag = v.picked < PER_DOMAIN ? '  ← 不足' : ''
+    console.log(`  ${d.padEnd(12)} ${String(v.holdout).padStart(8)} ${String(v.picked).padStart(6)}${flag}`)
+  }
+  console.log(`\n给 run.mjs 的 id 列表：\n${ids.join(',')}`)
+}

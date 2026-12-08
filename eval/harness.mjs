@@ -93,7 +93,7 @@ export async function callModel(messages, { temperature = 0.9, maxTokens = Numbe
     temperature,
     timeoutMs,
   })
-  if (res.ok) return { ok: true, text: res.text, usage: null, protocol: res.protocol }
+  if (res.ok) return { ok: true, text: res.text, usage: res.usage ?? null, protocol: res.protocol }
   return { ok: false, error: res.error || 'call failed', protocol: res.protocol }
 }
 

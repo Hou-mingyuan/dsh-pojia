@@ -42,10 +42,13 @@ const testFiles = readdirSync(path.join(root, "test"))
 
 const steps = [];
 steps.push(run("语法检查 / syntax", [path.join("scripts", "check-syntax.mjs")]));
+steps.push(run("内核溯源 / armor provenance", [path.join("scripts", "check-armor-provenance.mjs")]));
+steps.push(run("决策记录 / decisions", [path.join("scripts", "check-decisions.mjs")]));
 steps.push(run(`单测 / unit (${testFiles.length} 个文件)`, [path.join("scripts", "run-tests.mjs")]));
 steps.push(run("协同自检 / co-op", [path.join("scripts", "e2e-coop.mjs")]));
 steps.push(run("子代理自检 / subagent", [path.join("scripts", "e2e-subagent.mjs")]));
 steps.push(run("运行时状态自检 / armor state", [path.join("scripts", "e2e-armor-state.mjs")]));
+steps.push(run("轮次守卫自检 / turn guard", [path.join("scripts", "e2e-turn-guard.mjs")]));
 
 // install.ps1 是用户双击的第一个东西，它改的是 profile 里的 package.json 与
 // cordis.patch.yml。这两个文件坏了 DSH 直接起不来，而 Linux CI 上完全看不见。

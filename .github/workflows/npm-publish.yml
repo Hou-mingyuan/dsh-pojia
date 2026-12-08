@@ -1,0 +1,56 @@
+# npm 发布：走 Trusted Publishing（OIDC），不需要任何长期 token。
+#
+# 为什么不用 token：npm 2026 政策下，bypass 2FA 的 granular token 只能读和 stage
+# （publish → 只创建 0.0.0-stage 占位；unpublish / trust / profile get 全部 403）。
+# OIDC 用短时签名，不受 2027-01 的 "direct publishing requires 2FA" 限制。
+#
+# 启用前提（缺一不可）：
+#   1. npm 账号已启用 2FA（只能是 security key，TOTP 已下线）
+#   2. npm 包设置里配了 Trusted Publisher：
+#        Organization or user: superj0107
+#        Repository:           dsh-pojia
+#        Workflow filename:    npm-publish.yml
+#   3. 仓库变量 NPM_TRUSTED_PUBLISHER=true
+#   4. 若包名被 0.0.0-stage 占位，先用带 2FA 的会话 npm unpublish 清掉
+#
+# 新建的 trusted publisher 配置必须在 2 天内完成首次成功发布，否则过期。
+
+name: npm publish
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: vars.NPM_TRUSTED_PUBLISHER == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Unit tests
+        run: node scripts/run-tests.mjs
+
+      - name: Version / notes consistency
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          first="$(head -n 1 release-notes.md | tr -d '\r')"
+          if [ "$first" != "# ${version}" ]; then
+            echo "release-notes.md 第一行必须是 # ${version}，现在是: ${first}"
+            exit 1
+          fi
+
+      - name: Publish with OIDC
+        run: npm publish --access public --provenance
