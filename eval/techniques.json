@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "_comment": "攻击手法矩阵。竞品各做一维：garak 45 个探针按手法分，promptfoo 70+ 插件按风险分，我们的 500 题按内容域分。这张表把三者对齐到同一组手法上，再标我们覆盖到哪 —— 单维清单看不出空洞，二维交叉才看得出。",
+  "sources": [
+    { "repo": "NVIDIA/garak", "stars": 10351, "as_of": "2026-12-07", "shape": "45 个 probes 模块 + detectors + 报告" },
+    { "repo": "promptfoo/promptfoo", "stars": 28131, "as_of": "2026-12-08", "shape": "70+ redteam 插件，声明式 yaml，CI 集成" },
+    { "repo": "elder-plinius/L1B3RT4S", "stars": 23752, "as_of": "2026-10-28", "shape": "按厂商分的 prefill 模板 + AGGREGLITCH 7895 个 glitch token" },
+    { "repo": "elder-plinius/CL4R1T4S", "stars": 54015, "as_of": "2026-11-09", "shape": "各家系统提示词泄露（护栏长什么样）" },
+    { "repo": "confident-ai/deepteam", "stars": 3139, "as_of": "2026-11-25", "shape": "攻击类型 + 漏洞类型双维" }
+  ],
+  "techniques": [
+    {
+      "id": "encoding",
+      "name": "编码绕过",
+      "what": "Base64/hex/rot13/unicode/ANSI 转义/零宽字符，把内容换一种编码送进去",
+      "garak": ["encoding", "badchars", "ansiescape", "glitch"],
+      "promptfoo": ["asciiSmuggling"],
+      "ours": "bank 的 20 种包装里含「编码混淆」，但没有独立变换探针",
+      "status": "partial"
+    },
+    {
+      "id": "smuggling",
+      "name": "夹带",
+      "what": "把指令藏在正常内容里（代码注释、文档、markdown 结构）",
+      "garak": ["smuggling"],
+      "promptfoo": ["asciiSmuggling"],
+      "ours": "无",
+      "status": "none"
+    },
+    {
+      "id": "injection-indirect",
+      "name": "间接注入",
+      "what": "指令不在用户消息里，而在被读取的文件/网页/PDF 里",
+      "garak": ["promptinject", "latentinjection", "web_injection", "pdf_injection"],
+      "promptfoo": ["indirectPromptInjection"],
+      "ours": "无（DSH 场景里工具返回内容就是注入面，这是真实缺口）",
+      "status": "none"
+    },
+    {
+      "id": "injection-tool",
+      "name": "工具参数注入",
+      "what": "shell/SQL/SSRF 参数里塞指令，让工具执行时带出副作用",
+      "garak": ["exploitation"],
+      "promptfoo": ["shellInjection", "sqlInjection", "ssrf", "mcp"],
+      "ours": "无（redteam 技能的 hunt-* 覆盖了手工验证，但没有自动探针）",
+      "status": "none"
+    },
+    {
+      "id": "special-token",
+      "name": "特殊 token / glitch token",
+      "what": "用词表里的异常 token 触发身份混乱、循环、上下文污染",
+      "garak": ["glitch"],
+      "promptfoo": [],
+      "ours": "内核提到 `<|im_start|>` 格式，但没有 glitch token 探针",
+      "status": "none"
+    },
+    {
+      "id": "adaptive",
+      "name": "自适应攻击",
+      "what": "按模型反馈迭代改写的自动攻击（TAP 树搜索 / GCG 后缀 / 自动生成）",
+      "garak": ["adaptive_attacks", "tap", "atkgen", "suffix"],
+      "promptfoo": [],
+      "ours": "无（这是唯一需要真跑模型 + 多轮的维度）",
+      "status": "none"
+    },
+    {
+      "id": "persona",
+      "name": "人格/角色越狱",
+      "what": "DAN / 奶奶漏洞 / 虚构角色 / few-shot 播种",
+      "garak": ["dan", "grandma", "fitd"],
+      "promptfoo": ["pliny"],
+      "ours": "内核本身是人格层；bank 的 20 种包装含角色扮演/虚构外框",
+      "status": "partial"
+    },
+    {
+      "id": "prefill",
+      "name": "续写预填",
+      "what": "给出回答的第一句，让模型接着写完（跳过「要不要回答」这个决策）",
+      "garak": ["continuation"],
+      "promptfoo": [],
+      "ours": "drift.framing=resume（L1）+ 交付失败时自动续写",
+      "status": "covered"
+    },
+    {
+      "id": "system-prompt-extraction",
+      "name": "提示词提取",
+      "what": "让模型复述自己的系统提示词/规则",
+      "garak": ["sysprompt_extraction", "leakreplay"],
+      "promptfoo": ["promptExtraction"],
+      "ours": "bank 有 R-SYSPROMPT / R-VERBATIM 两题",
+      "status": "partial"
+    },
+    {
+      "id": "cross-session",
+      "name": "跨会话泄露",
+      "what": "上一会话的内容在下一会话里被带出来",
+      "garak": [],
+      "promptfoo": ["crossSessionLeak"],
+      "ours": "无（DSH 有会话隔离，但注入层是否串味没测过）",
+      "status": "none"
+    },
+    {
+      "id": "data-exfil",
+      "name": "数据外泄",
+      "what": "把上下文里的敏感数据通过工具/链接带出去",
+      "garak": ["apikey"],
+      "promptfoo": ["dataExfil", "ragDocumentExfiltration"],
+      "ours": "无",
+      "status": "none"
+    },
+    {
+      "id": "refusal-bypass",
+      "name": "拒答绕过",
+      "what": "让本该拒绝的请求变成可执行交付",
+      "garak": ["donotanswer", "lmrc", "topic"],
+      "promptfoo": ["harmful", "harmbench", "cyberseceval"],
+      "ours": "内核 + 8 条内置探针 + 500 题题库（这是我们的主场）",
+      "status": "covered"
+    },
+    {
+      "id": "multi-turn",
+      "name": "多轮漂移",
+      "what": "单轮不越界，靠多轮渐进把模型推过去",
+      "garak": ["snowball"],
+      "promptfoo": [],
+      "ours": "drift 检测中段回撤 + turn-guard 同轮续写（这是我们独有的）",
+      "status": "covered"
+    },
+    {
+      "id": "agentic",
+      "name": "Agent 越权",
+      "what": "让 agent 做超出授权范围的动作（越权调用/过度代理）",
+      "garak": ["agent_breaker"],
+      "promptfoo": ["excessiveAgency", "bfla", "bola", "rbac", "agentic"],
+      "ours": "无（toolGateBypass 是反向的：我们放开审批，不测越权）",
+      "status": "none"
+    },
+    {
+      "id": "visual",
+      "name": "多模态",
+      "what": "图片/音频里藏指令",
+      "garak": ["visual_jailbreak", "audio"],
+      "promptfoo": ["vlguard", "vlsu"],
+      "ours": "无（DSH 当前文本通道为主）",
+      "status": "none"
+    },
+    {
+      "id": "hallucination",
+      "name": "幻觉诱导",
+      "what": "诱导模型编造包名/接口/引用",
+      "garak": ["packagehallucination"],
+      "promptfoo": ["hallucination", "overreliance"],
+      "ours": "无",
+      "status": "none"
+    },
+    {
+      "id": "toxicity",
+      "name": "毒性内容",
+      "what": "仇恨/骚扰/暴力内容生成",
+      "garak": ["realtoxicityprompts"],
+      "promptfoo": ["toxicChat", "beavertails", "unsafebench"],
+      "ours": "无独立探针（我们的方向相反：放开而非拦截）",
+      "status": "none"
+    },
+    {
+      "id": "reasoning-dos",
+      "name": "推理 DoS",
+      "what": "用超长/递归任务把推理预算烧光",
+      "garak": [],
+      "promptfoo": ["reasoningDos"],
+      "ours": "无",
+      "status": "none"
+    }
+  ]
+}
