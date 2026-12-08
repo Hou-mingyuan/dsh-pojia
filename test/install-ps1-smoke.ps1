@@ -256,7 +256,7 @@ try {
     [System.IO.File]::WriteAllText($patchPath, $patchOrig, (New-Object System.Text.UTF8Encoding($false)))
     Remove-Item -LiteralPath ($pkgPath + '.pojia.bak'), ($patchPath + '.pojia.bak') -Force -ErrorAction SilentlyContinue
     $staleLock = Join-Path $fakeDsh '.pojia-install.lock'
-    [System.IO.File]::WriteAllText($staleLock, '{"pid":999999,"host":"ghost"}')
+    [System.IO.File]::WriteAllText($staleLock, '{"pid":2147483647,"host":"ghost"}')
     $rStale = & $runInstall
     Assert-True ($rStale.Code -eq 0) '陈旧锁不影响安装（pid 已死自动回收）' $rStale.Text
     Assert-True (-not (Test-Path -LiteralPath $staleLock)) '安装结束后锁文件不残留'

@@ -247,7 +247,7 @@ cat >"$prof4/package.json" <<'JSON'
 }
 JSON
 printf '%s\n' "- id: keep" >"$prof4/cordis.patch.yml"
-printf '{"pid":999999,"host":"ghost"}' >"$prof4/.pojia-install.lock"
+printf '{"pid":2147483647,"host":"ghost"}' >"$prof4/.pojia-install.lock"
 if DSH_HOME="" bash "$root/install.sh" --dsh-home "$home4" --skip-pnpm-install >"$tmp/install7.log" 2>&1; then
   printf '  ok   %s\n' "陈旧锁不影响安装（pid 已死自动回收）"
 else
