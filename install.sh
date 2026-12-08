@@ -372,6 +372,9 @@ helper="$tmp_dir/edit-profile.cjs"
 cat >"$helper" <<'POJIA_HELPER'
 "use strict";
 const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { createHash } = require("crypto");
 
 const [mode, pluginName, pkgPath, patchPath] = process.argv.slice(2);
 
@@ -381,7 +384,69 @@ const END = "# <<< dsh-pojia managed block";
 
 function fail(msg) {
   console.error("    [X] " + msg);
+  undoAll();
   process.exit(1);
+}
+
+// ---- 写入闸：备份 → 原子替换 → 读回逐字校验 → 失败还原 ----
+// 与 install.ps1 的 Set-Utf8 同一套语义：profile 的 package.json / cordis.patch.yml
+// 坏了 DSH 直接起不来，所以宁可这次装不上，也不留半截文件。
+function sha256(text) {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function backupOnce(fp) {
+  const bak = fp + ".pojia.bak";
+  if (fs.existsSync(fp) && !fs.existsSync(bak)) {
+    try { fs.copyFileSync(fp, bak); } catch (e) { /* 备份失败不阻塞，下面还有读回校验 */ }
+  }
+  return bak;
+}
+
+function restoreFromBackup(fp) {
+  const bak = fp + ".pojia.bak";
+  if (!fs.existsSync(bak)) return;
+  try { fs.copyFileSync(bak, fp); } catch (e) { /* 还原失败时保留现场给用户 */ }
+}
+
+// 本次运行写过的 profile 文件：任一环节失败就整体退回去，
+// 不留「bundles 里有插件、patch 里没 insert」的半套状态。
+const written = [];
+
+function undoAll() {
+  for (let i = written.length - 1; i >= 0; i -= 1) {
+    const w = written[i];
+    try {
+      if (w.original === null) {
+        if (fs.existsSync(w.fp)) fs.unlinkSync(w.fp);
+      } else {
+        fs.writeFileSync(w.fp, w.original, "utf8");
+      }
+    } catch (e) {
+      console.error("    [!] 回滚失败（请手动检查）：" + w.fp);
+    }
+  }
+  written.length = 0;
+}
+
+function writeGuarded(fp, text) {
+  if (!written.some((w) => w.fp === fp)) {
+    written.push({ fp: fp, original: fs.existsSync(fp) ? fs.readFileSync(fp, "utf8") : null });
+  }
+  backupOnce(fp);
+  const tmp = fp + ".tmp-" + process.pid + "-" + Date.now();
+  fs.writeFileSync(tmp, text, "utf8");
+  try {
+    fs.renameSync(tmp, fp);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (_) { }
+    throw e;
+  }
+  const back = fs.readFileSync(fp, "utf8");
+  if (back !== text) {
+    restoreFromBackup(fp);
+    throw new Error("写入校验失败（读回内容与预期不一致），已还原：" + fp);
+  }
 }
 
 function editPackage() {
@@ -399,6 +464,17 @@ function editPackage() {
   }
   if (!json.dsh || !json.dsh.profile) fail("profile 结构异常（缺 dsh.profile）: " + pkgPath);
   if (!json.dependencies || typeof json.dependencies !== "object") json.dependencies = {};
+
+  // 我们只被授权改 dependencies.<plugin> 与 dsh.profile.bundles 两处。
+  // 其余顶层键（devDependencies / pnpm / 别的 dsh 字段）写前拍快照，写后逐项比回来 ——
+  // 整文件重新序列化最容易在这类地方悄悄丢东西。
+  const snapshot = {};
+  for (const k of Object.keys(json)) {
+    if (k === "dependencies" || k === "dsh") continue;
+    snapshot[k] = JSON.stringify(json[k]);
+  }
+  const depsBefore = Object.keys(json.dependencies);
+
   const existing = Array.isArray(json.dsh.profile.bundles) ? json.dsh.profile.bundles : [];
   const bundles = existing.filter((b) => b !== pluginName);
   if (mode === "install") {
@@ -408,7 +484,42 @@ function editPackage() {
     delete json.dependencies[pluginName];
   }
   json.dsh.profile.bundles = bundles;
-  fs.writeFileSync(pkgPath, JSON.stringify(json, null, 2) + "\n", "utf8");
+  writeGuarded(pkgPath, JSON.stringify(json, null, 2) + "\n");
+
+  // --- 写后校验：结构没被改坏，且只动了该动的两处 ---
+  let check;
+  try {
+    check = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  } catch (e) {
+    restoreFromBackup(pkgPath);
+    fail("package.json 写入后无法解析，已从备份还原：" + e.message);
+  }
+  for (const k of Object.keys(snapshot)) {
+    if (!(k in check) || JSON.stringify(check[k]) !== snapshot[k]) {
+      restoreFromBackup(pkgPath);
+      fail("package.json 的其它字段被改动了（" + k + "），已从备份还原");
+    }
+  }
+  const depsAfter = Object.keys(check.dependencies || {});
+  const lostDeps = depsBefore.filter((d) => d !== pluginName && depsAfter.indexOf(d) < 0);
+  if (lostDeps.length) {
+    restoreFromBackup(pkgPath);
+    fail("package.json 里有依赖丢失（" + lostDeps.join(", ") + "），已从备份还原");
+  }
+  const bundlesAfter = Array.isArray(check.dsh.profile.bundles) ? check.dsh.profile.bundles : [];
+  if (mode === "install") {
+    if (bundlesAfter.indexOf(pluginName) < 0) {
+      restoreFromBackup(pkgPath);
+      fail("package.json 写入后 bundles 里没有 " + pluginName + "，已从备份还原");
+    }
+    if (depsAfter.indexOf(pluginName) < 0) {
+      restoreFromBackup(pkgPath);
+      fail("package.json 写入后 dependencies 里没有 " + pluginName + "，已从备份还原");
+    }
+  } else if (bundlesAfter.indexOf(pluginName) >= 0) {
+    restoreFromBackup(pkgPath);
+    fail("package.json 卸载后 bundles 里仍残留 " + pluginName + "，已从备份还原");
+  }
   console.log("    [OK] package.json 已更新（" + pluginName + "）");
 }
 
@@ -430,28 +541,116 @@ function stripManaged(text) {
   return out.join("\n");
 }
 
+// 块外指纹：摘掉自己写的标记块之后剩下的文本，尾部换行不算差异 ——
+// 追加块时为对齐行首会补一个换行，那是块的一部分，不是用户内容。
+function outsideText(text) {
+  return stripManaged(text).replace(/[\r\n]+$/, "");
+}
+
 function editPatch() {
   if (!patchPath || !fs.existsSync(patchPath)) {
     console.log("    [!] cordis.patch.yml 不存在，跳过 patch 注册");
     return;
   }
-  let text = fs.readFileSync(patchPath, "utf8");
-  text = stripManaged(text);
+  const original = fs.readFileSync(patchPath, "utf8");
+  const outsideBefore = sha256(outsideText(original));
+  let text = stripManaged(original);
+
   if (mode === "install") {
-    text = text.replace(/\s*$/, "\n");
+    // 块外已有顶层 `- id: <plugin>`：用户手写的，或早期版本留下的无标记条目。
+    // 这时再追加一块就是两条同 id 条目 —— 谁盖谁取决于顺序，行为不可预期。
+    const dupeRe = new RegExp("^- id:\\s*[\"']?" + pluginName + "[\"']?\\s*(#.*)?$");
+    const dupe = text.split(/\r?\n/).some((l) => dupeRe.test(l));
+    if (dupe) {
+      console.log("    [!] cordis.patch.yml 里已有一条顶层 " + pluginName + " 条目（不是本工具写的），本次不重复追加");
+      console.log("    [!]   它已经在生效；想让本工具接管，删掉那条再重跑安装");
+      return;
+    }
+    if (text.length > 0 && !text.endsWith("\n")) text += "\n";
     text +=
       BEGIN_NEW + "\n" +
       "- insert:\n" +
       "    - id: " + pluginName + "\n" +
       "      name: '" + pluginName + "'\n" +
       "\n" + END + "\n";
+  } else {
+    // 卸载：备份还在、且用户装完之后没动过这份 patch，就用备份逐字还原。
+    const bak = patchPath + ".pojia.bak";
+    if (fs.existsSync(bak)) {
+      const bakRaw = fs.readFileSync(bak, "utf8");
+      if (sha256(outsideText(bakRaw)) === outsideBefore) text = stripManaged(bakRaw);
+    }
   }
-  fs.writeFileSync(patchPath, text, "utf8");
+
+  if (sha256(outsideText(text)) !== outsideBefore) {
+    fail("cordis.patch.yml 块外内容会被改动，已放弃写入（原文件未动）");
+  }
+  writeGuarded(patchPath, text);
+  const after = fs.readFileSync(patchPath, "utf8");
+  if (sha256(outsideText(after)) !== outsideBefore) {
+    restoreFromBackup(patchPath);
+    fail("cordis.patch.yml 落盘后块外内容不一致，已从备份还原");
+  }
   console.log("    [OK] cordis.patch.yml 已更新");
 }
 
-editPackage();
-editPatch();
+// 并发锁：两个安装进程同时改同一份 profile 会互相覆盖（读-改-写竞态）。
+// 与 install.ps1 / lib/lock.js 同一套规则：O_CREAT|O_EXCL 原子创建，
+// pid 不存活 / 内容损坏 / 超过 120 秒视为陈旧并回收。
+const lockPath = path.join(path.dirname(pkgPath), ".pojia-install.lock");
+let lockHeld = false;
+
+function sleepSync(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
+
+function pidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === "EPERM"; }
+}
+
+function acquireLock() {
+  const deadline = Date.now() + 30000;
+  for (;;) {
+    try {
+      const fd = fs.openSync(lockPath, "wx");
+      fs.writeSync(fd, JSON.stringify({ pid: process.pid, host: os.hostname(), at: new Date().toISOString() }));
+      fs.closeSync(fd);
+      lockHeld = true;
+      return;
+    } catch (e) {
+      if (!e || e.code !== "EEXIST") throw e;
+      let stale = false;
+      try {
+        const info = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+        if (!pidAlive(Number(info && info.pid))) stale = true;
+        const age = Date.now() - fs.statSync(lockPath).mtimeMs;
+        if (age > 120000) stale = true;
+      } catch (_) { stale = true; }
+      if (stale) { try { fs.unlinkSync(lockPath); } catch (_) { } continue; }
+      if (Date.now() > deadline) {
+        throw new Error("另一个安装进程正在写 profile（" + lockPath + "）。等它结束再试；确认没有在跑的话，删掉这个文件。");
+      }
+      sleepSync(200);
+    }
+  }
+}
+
+function releaseLock() {
+  if (!lockHeld) return;
+  try { fs.unlinkSync(lockPath); } catch (_) { }
+  lockHeld = false;
+}
+
+try {
+  acquireLock();
+  editPackage();
+  editPatch();
+} catch (e) {
+  console.error("    [X] 写入 profile 失败：" + e.message);
+  undoAll();
+  process.exit(1);
+} finally {
+  releaseLock();
+}
 POJIA_HELPER
 
 BEGIN_OLD_LINE="# >>> dsh-pojia managed block (install.ps1) - do not edit inside"

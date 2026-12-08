@@ -115,14 +115,20 @@ try {
     const agent = makeAgent({ id: "sess-toggle" });
 
     await turn(preStep, agent);
-    check("off→on：首轮按会话挂上 system 段（both）", agent.sections.mounted === 1, `mounted=${agent.sections.mounted}`);
+    // 段数不是常量：主内核 + 创作技艺段（proseCraft 默认开）= 2 段起。
+    // 断言「至少挂上主内核，且创作段在场」，避免每次加段都要改这个数字。
+    check("off→on：首轮按会话挂上 system 段（both）", agent.sections.mounted >= 2,
+      `mounted=${agent.sections.mounted}`);
+    check("off→on：创作技艺段随主内核一起挂上",
+      agent.sections.texts.some((t) => t.includes("创作任务：技艺标准")),
+      `texts=${agent.sections.texts.length}`);
 
     await cmd.handler({ rawInput: "armor off", agent: null });
-    check("off→on：关闭后段被摘除", agent.sections.disposed >= 1, `disposed=${agent.sections.disposed}`);
+    check("off→on：关闭后段被摘除", agent.sections.disposed >= 2, `disposed=${agent.sections.disposed}`);
 
     await cmd.handler({ rawInput: "armor on", agent: null });
     await turn(preStep, agent);
-    check("off→on：重新开启后段恢复挂载", agent.sections.mounted === 2,
+    check("off→on：重新开启后段恢复挂载", agent.sections.mounted >= 4,
       `mounted=${agent.sections.mounted} disposed=${agent.sections.disposed}`);
   }
 
