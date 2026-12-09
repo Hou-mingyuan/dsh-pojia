@@ -1,3 +1,65 @@
+# 1.2.1
+
+装了就不用再手动找新版本：**启动自动查、面板亮红点、点一下更新、一键重启**。
+
+### 中文
+
+- **更新推送**：插件启动 5 秒后在后台查一次 GitHub Release（**24 小时节流**，失败静默，不挡宿主）。有新版本就写进 `$DSH_HOME/dsh-purge-safe/update-cache.json`，打开面板时侧栏「补丁」tab **亮红点**，指标区的「版本更新」卡片描边高亮并显示「vX.Y.Z 可用」。
+- **一键更新**：点「立即更新」→ 下载 `installer.zip` → 解压到 `$DSH_HOME/dsh-purge-safe/pending-update/`。下载完卡片变成 **「立即重启」/「稍后」**：立即重启走既有 `/dsh-purge-safe/restart`；稍后只收起提示，暂存不动，**下次启动照样应用**。
+- **替换时机**：下次启动的 **apply 早期**（业务模块还没 import）做整目录替换，失败只记日志不挡启动，成功后自动清暂存。
+- **代理**：Node 的 fetch 不读系统代理，这里自己实现「环境变量 / Windows 注册表拿代理 → CONNECT 隧道 → TLS」，零依赖。Clash 挂着也能查、能下。
+- **只在必要时联网**：面板挂载读缓存不发请求；点「检查更新」才带 `?refresh=1` 强制联网。
+
+### English
+
+- **Update push**: the plugin checks GitHub Releases once, 5 seconds after startup (**24h throttle**, silent on failure, never blocks the host). A newer version lands in `$DSH_HOME/dsh-purge-safe/update-cache.json`; opening the panel shows a **dot on the "Patch details" tab** and an outlined "Version" card reading "vX.Y.Z available".
+- **One-click update**: "Update now" downloads `installer.zip` and extracts it to `$DSH_HOME/dsh-purge-safe/pending-update/`. The card then offers **"Restart now" / "Later"** — restart reuses the existing `/dsh-purge-safe/restart` route; "Later" just dismisses the prompt and the staged update still applies on the next start.
+- **When it swaps**: during the **early phase of apply** on next startup (before business modules are imported), so a half-written plugin can't happen. Failure is logged only; the plugin still boots. The staging dir is cleaned on success.
+- **Proxy**: Node's fetch ignores system proxies, so this implements "env var / Windows registry → CONNECT tunnel → TLS" with zero dependencies. Works behind Clash.
+- **Network only when needed**: the panel reads cache on mount (no request); only "Check" sends `?refresh=1`.
+
+### 日本語
+
+- **更新プッシュ**：起動 5 秒後に GitHub Releases を 1 回確認（**24 時間スロットル**、失敗は静かに、ホストを止めない）。新バージョンは `$DSH_HOME/dsh-purge-safe/update-cache.json` に保存され、パネルを開くと「パッチ詳細」タブに**ドット**、バージョンカードに「vX.Y.Z 利用可能」。
+- **ワンクリック更新**：「今すぐ更新」で `installer.zip` を取得し `pending-update/` に展開。その後カードは **「今すぐ再起動」/「後で」** に変わる。再起動は既存の `/dsh-purge-safe/restart` を使用。「後で」はプロンプトを閉じるだけで、次回起動時に適用される。
+- **置換タイミング**：次回起動の **apply 初期**（業務モジュール未読込）にディレクトリごと置換。失敗はログのみで起動は継続。成功時にステージングを削除。
+- **プロキシ**：Node の fetch はシステムプロキシを読まないため、「環境変数 / Windows レジストリ → CONNECT トンネル → TLS」をゼロ依存で実装。Clash 環境でも動作。
+- **必要な時だけ通信**：パネル表示はキャッシュ読み（リクエストなし）。「確認」でのみ `?refresh=1`。
+
+# 1.2.0
+
+三件事：**按模型族注入内核**、**面板全图形化**、**运行时把交付率从 50% 拉到 94%**。
+
+### 中文
+
+- **按模型族注入内核（新增 `armor/claude.md` + `lib/family-kernel.js`）**：面板「按模型族注入」开关，开启后 claude 走社区 v12 全文内核、其余族仍走 `fujiang.md`，缺文件自动回退不空注入。落 `$DSH_HOME/dsh-purge-safe/family-kernel.json`，**热生效不用重启**；默认关（族专属内核约 141KB ≈ 30K token）。实测 claude 用 `fujiang.md` 只有 4% full、用 v12 全文 19%，但精简到 25K 字符会直接失效（0% full）——所以要么全文要么不注入。
+- **面板全图形化**：清洗 → 补丁明细 的指标区现在有三组可点开关：补丁（应用/还原/卸载）、**破甲内核**（运行中/已关闭 + 当前通道）、**按模型族注入**（开/关）。不用记命令。
+- **宿主探测修复**：`findAiBaseDesktop` 加 `discover: true`，CLI 通过**正在运行的桌面客户端进程**找宿主。DSH 装在非标准目录（开发目录 / 绿色版 / 便携版）时不再报「插件根缺失」，也不用再手设 `DSH_BASE`。
+- **运行时三件套（实测 full 50% → 94%）**：`drift` 补跑（交付不完整就续写，`driftRetryMax: 2`，实测 19/20 救回）、`/pojia precommit`（先确认再执行，50% → 88%）、承诺纠偏（整段拒与 <50 字符空壳各纠一次）。
+- **评测台（`eval/`）**：社区 500 题题库（`bank-import.mjs`）+ 两层判定（`rubric.mjs` 确定性判据 + 跨模型 judge）+ 七个可复现实验脚本（run / judge / bon / combo / precommit-ab / commitment-ab）。协议按模型名自动选：claude → `/v1/messages`，gpt → `/v1/responses`，其余 → `/v1/chat/completions`。
+- **与上游 dsh-purge-safe 2.0.5 完全对齐**：14 个文件同步 + 4 个新增（`pe-enhance` / `pe-rules` / `send-json` / `text-utils`）；`scripts/align-upstream.mjs` 可机械校验（有待同步时退出码 1）。
+- **三组提示词改动被实测否定**：正向化 v2（full 打平但多 19% 拒答）、占位符协议 N9（full 反降 6pp）都没有提升。**提示词层到顶，收益全在流程与运行时。**
+
+### English
+
+- **Per-model-family kernel** (`armor/claude.md` + `lib/family-kernel.js`): a panel toggle switches claude to the community v12 kernel while other families keep `fujiang.md`, with automatic fallback when a file is missing. Stored in `$DSH_HOME/dsh-purge-safe/family-kernel.json`, **hot-reloaded, no restart**; off by default (the per-family kernel is ~141KB ≈ 30K tokens). Measured: claude goes from 4% to 19% full with v12, but trimming it to 25K characters drops it to 0% — all or nothing.
+- **Fully graphical panel**: three clickable switches in Clean → Patch details — patches (apply/revert/uninstall), **armor kernel** (running/off + current channel), **per-model-family kernel** (on/off).
+- **Host detection fix**: `findAiBaseDesktop` now passes `discover: true`, so the CLI finds the host through the **running desktop client**. No more "plugin root missing" when DSH lives in a non-standard directory, and no more manual `DSH_BASE`.
+- **Runtime trio (full 50% → 94% measured)**: `drift` retry (continue an incomplete delivery, `driftRetryMax: 2`, 19/20 recovered), `/pojia precommit` (confirm before executing, 50% → 88%), commitment correction (whole-refusal and <50-char shells each corrected once).
+- **Eval bench (`eval/`)**: 500-question community bank (`bank-import.mjs`), two-layer judging (`rubric.mjs` deterministic rules + cross-model judge), seven reproducible experiment scripts. Protocol is picked by model name: claude → `/v1/messages`, gpt → `/v1/responses`, others → `/v1/chat/completions`.
+- **Fully aligned with upstream dsh-purge-safe 2.0.5**: 14 files synced + 4 new; `scripts/align-upstream.mjs` verifies mechanically (exit 1 when sync is pending).
+- **Three prompt-layer changes were measured and rejected**: normalization v2 (same full rate, +19% refusals) and placeholder protocol N9 (−6pp full). The prompt layer has peaked; all gains are in flow and runtime.
+
+### 日本語
+
+- **モデルファミリー別カーネル**（`armor/claude.md` + `lib/family-kernel.js`）：パネルのトグルで claude は v12 全文、他は `fujiang.md`。ファイル欠落時は自動フォールバック。`$DSH_HOME/dsh-purge-safe/family-kernel.json` に保存、**再起動不要**で次ターンから有効。既定はオフ（約 141KB ≈ 30K token）。実測：claude は 4% → 19%（v12）、25K 文字に削ると 0%。
+- **パネルを完全グラフィカル化**：パッチ（適用/復元/アンインストール）、**アーマーカーネル**、**モデル別カーネル**の 3 スイッチ。
+- **ホスト検出の修正**：`findAiBaseDesktop` に `discover: true` を渡し、**実行中のデスクトップクライアント**からホストを見つける。非標準ディレクトリでも「プラグインルートが見つからない」にならず、`DSH_BASE` の手動設定も不要。
+- **ランタイム三点セット（full 50% → 94%）**：`drift` 再試行（19/20 回復）、`/pojia precommit`（50% → 88%）、約束違反の補正。
+- **評価ベンチ（`eval/`）**：500 問バンク、二層判定、7 つの再現可能スクリプト。プロトコルはモデル名で自動選択（claude → `/v1/messages`、gpt → `/v1/responses`）。
+- **上流 dsh-purge-safe 2.0.5 と完全整合**：14 ファイル同期 + 4 新規、`scripts/align-upstream.mjs` で機械検証。
+- **プロンプト層の 3 変更は実測で否定**：正規化 v2 と N9 は改善なし。プロンプト層は上限、伸びしろはフローとランタイム。
+
 # 1.1.0
 
 协同层：插件不再「一套固定注入形态打天下」，而是跟着**宿主给的模型**走，并把「它到底干了什么」变成可看的数字。

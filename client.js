@@ -842,6 +842,39 @@ const productTheme = createProductTheme();
 				"clean.metricPatches": "补丁写入",
 				"clean.metricShim": "脚本状态",
 				"clean.metricBackup": "恢复备份",
+				"clean.metricKernel": "按模型族注入",
+				"clean.kernelOn": "已开启",
+				"clean.kernelOff": "已关闭",
+				"clean.kernelEnable": "开启",
+				"clean.kernelDisable": "关闭",
+				"clean.kernelBusy": "切换中…",
+				"clean.kernelHint": "开启后 claude 走 claude.md，其余走 fujiang.md；族专属内核体积大（约 141KB）",
+				"clean.kernelFailed": "切换失败",
+				"clean.metricArmor": "破甲内核",
+				"clean.armorOn": "运行中",
+				"clean.armorOff": "已关闭",
+				"clean.armorEnable": "开启",
+				"clean.armorDisable": "关闭",
+				"clean.armorMode": "通道",
+				"clean.armorHint": "注入 / 开关状态，等价于 /pojia armor on|off",
+				"clean.armorFailed": "切换破甲内核失败",
+				"clean.metricRelease": "版本更新",
+				"clean.relCheck": "检查更新",
+				"clean.relUpdate": "立即更新",
+				"clean.relAvailable": "可用",
+				"clean.relCurrent": "已是最新",
+				"clean.relHint": "从 GitHub Release 检查新版本",
+				"clean.relCurrentHint": "当前已是最新版本",
+				"clean.relUpdateHint": "下载后重启 DSH 自动替换",
+				"clean.relStaged": "已下载，重启 DSH 后生效",
+				"clean.relStagedShort": "待重启",
+				"clean.relStagedHint": "重启后自动替换为新版本",
+				"clean.relStagedHintLater": "重启后生效；也可以稍后自己重启",
+				"clean.relRestartNow": "立即重启",
+				"clean.relLater": "稍后",
+				"clean.relRestarting": "正在重启，稍候页面会自动断开",
+				"clean.relRestartFailed": "重启失败，请手动重启 DSH",
+				"clean.relFailed": "检查更新失败（网络或代理）",
 				"clean.promptHint": "编辑完整提示词，保存后按原有流程生效。",
 				"clean.serversHint": "维护自己的服务器名单与说明。",
 			"override.title": "提示词",
@@ -1264,6 +1297,39 @@ const productTheme = createProductTheme();
 				"clean.metricPatches": "Patch status",
 				"clean.metricShim": "Script status",
 				"clean.metricBackup": "Recovery backup",
+				"clean.metricKernel": "Per-model kernel",
+				"clean.kernelOn": "On",
+				"clean.kernelOff": "Off",
+				"clean.kernelEnable": "Turn on",
+				"clean.kernelDisable": "Turn off",
+				"clean.kernelBusy": "Switching…",
+				"clean.kernelHint": "When on, claude gets claude.md and the rest get fujiang.md; the per-family kernel is large (about 141KB)",
+				"clean.kernelFailed": "Switch failed",
+				"clean.metricArmor": "Armor kernel",
+				"clean.armorOn": "Running",
+				"clean.armorOff": "Off",
+				"clean.armorEnable": "Turn on",
+				"clean.armorDisable": "Turn off",
+				"clean.armorMode": "Channel",
+				"clean.armorHint": "Injection switch; same as /pojia armor on|off",
+				"clean.armorFailed": "Armor switch failed",
+				"clean.metricRelease": "Version",
+				"clean.relCheck": "Check",
+				"clean.relUpdate": "Update now",
+				"clean.relAvailable": "available",
+				"clean.relCurrent": "Up to date",
+				"clean.relHint": "Check GitHub releases for a newer version",
+				"clean.relCurrentHint": "Already on the latest version",
+				"clean.relUpdateHint": "Downloads, then applies on next restart",
+				"clean.relStaged": "Downloaded — restart DSH to apply",
+				"clean.relStagedShort": "Restart",
+				"clean.relStagedHint": "Replaced automatically on next start",
+				"clean.relStagedHintLater": "Applies on restart; you can also restart later",
+				"clean.relRestartNow": "Restart now",
+				"clean.relLater": "Later",
+				"clean.relRestarting": "Restarting — this page will disconnect shortly",
+				"clean.relRestartFailed": "Restart failed, please restart DSH manually",
+				"clean.relFailed": "Update check failed (network or proxy)",
 				"clean.promptHint": "Edit the full prompt. Saved changes follow the existing activation flow.",
 				"clean.serversHint": "Maintain your own server list and notes.",
 			"override.title": "Prompt",
@@ -2260,23 +2326,6 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 .dshp-restart-card .dshp-btn{min-height:var(--dshp-control-height);padding:0 var(--ui-space-3);font-size:var(--ui-text-control);line-height:var(--ui-leading-control);color:var(--dshp-ink);background:var(--dshp-paper);border:1px solid var(--dshp-line);border-radius:var(--dshp-control-radius)}
 .dshp-restart-card .dshp-btn-primary,.dshp-restart-card .dshp-btn-primary:hover:not(:disabled){background:var(--dshp-primary);border-color:var(--dshp-primary);color:var(--dshp-primary-ink)}
 
-/* The portalled dialog owns its theme. Host dark-mode selectors must not
- * pair light text with an explicitly light glass surface (or vice versa). */
-.dshp-restart-mask[data-theme] .dshp-restart-card {
-  color:var(--ui-text);
-}
-.dshp-restart-mask[data-theme] .dshp-restart-card .dshp-btn {
-  color:var(--ui-text);
-  background:var(--ui-subtle);
-  border-color:var(--ui-line-strong);
-}
-.dshp-restart-mask[data-theme] .dshp-restart-card .dshp-btn-primary,
-.dshp-restart-mask[data-theme] .dshp-restart-card .dshp-btn-primary:hover:not(:disabled) {
-  color:var(--ui-on-primary);
-  background:var(--ui-primary);
-  border-color:var(--ui-primary);
-}
-
 /* Clean page: compact status strip, balanced editor workspace, full-width list settings. */
 .dshp-root .dshp-panel.dshp-clean-page{
   width:100%;
@@ -2302,7 +2351,13 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 .dshp-clean-version .dshp-now-ver{font-size:var(--ui-text-section);font-weight:600}
 .dshp-clean-version .dshp-now-mark{margin-left:0;padding:2px var(--ui-space-2);font-size:var(--ui-text-label)}
 .dshp-clean-overview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ui-space-2) var(--ui-space-3);min-width:0;margin:0 0 var(--ui-space-4)}
-.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+/* 侧栏「补丁」tab 的更新红点：有新版本或已下载待重启时点亮 */
+.dshp-studio-nav-label{display:inline-flex;align-items:center;gap:4px}
+.dshp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dshp-primary);box-shadow:0 0 0 2px var(--dshp-paper)}
+/* 有新版本 / 已下载待重启：给「版本更新」卡片描边，不靠颜色也能看出状态 */
+.dshp-clean-overview .dshp-metric[data-release="available"]{box-shadow:inset 0 0 0 2px var(--dshp-primary)}
+.dshp-clean-overview .dshp-metric[data-release="staged"]{box-shadow:inset 0 0 0 2px var(--dshp-ok)}
 .dshp-clean-overview .dshp-metric{min-width:0;min-height:72px;padding:var(--ui-space-2) var(--ui-space-3);border:0;border-radius:0;background:var(--dshp-paper)}
 .dshp-clean-metric-label{display:block;margin:0 0 var(--ui-space-1);color:var(--dshp-mute);font-size:var(--ui-text-label);line-height:var(--ui-leading-control);font-weight:500}
 .dshp-clean-overview .dshp-metric b{font-size:var(--ui-text-metric);font-weight:600;line-height:var(--ui-leading-title)}
@@ -3963,6 +4018,125 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			const [channel, setChannel] = useState("stable");
 			const [pick, setPick] = useState({ stable: "", beta: "" });
 			const actionTicket = useRef(0);
+			// 按模型族注入内核的开关（/dsh-purge-safe/kernel）。null = 还在读。
+			const [fkState, setFkState] = useState(null);
+			const [fkBusy, setFkBusy] = useState(false);
+			// 破甲内核总开关（/dsh-purge-safe/armor）。null = 还在读。
+			const [armorState, setArmorState] = useState(null);
+			const [armorBusy, setArmorBusy] = useState(false);
+			// 版本更新（GitHub Release）：relState=null 表示还没查过。
+			const [relState, setRelState] = useState(null);
+			const [relBusy, setRelBusy] = useState(false);
+			// 挂载时读缓存（不联网）：启动时插件已在后台查过，这里只负责把「有新版本」显示出来。
+			useEffect(() => {
+				let alive = true;
+				fetch("/dsh-purge-safe/release-check", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => { if (alive && d && d.ok !== false) setRelState(d); })
+					.catch(() => { /* 读不到缓存就不显示，不打扰 */ });
+				return () => { alive = false; };
+			}, []);
+			const checkReleaseUpdate = useCallback(() => {
+				if (relBusy) return;
+				setRelBusy(true);
+				fetch("/dsh-purge-safe/release-check?refresh=1", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => {
+						setRelState(d && d.ok !== false ? d : { ok: false, error: (d && d.error) || t("clean.relFailed") });
+						if (d && d.ok === false) setNotice({ kind: "error", text: (d.error || t("clean.relFailed")) });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setRelBusy(false));
+			}, [relBusy, t]);
+			// 下载完的「立即重启」：复用既有 /dsh-purge-safe/restart（和面板重启按钮同一实现）。
+			const restartAfterUpdate = useCallback(() => {
+				if (relBusy) return;
+				setRelBusy(true);
+				fetch("/dsh-purge-safe/restart", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({}),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok) setNotice({ kind: "ok", text: t("clean.relRestarting") });
+						else setNotice({ kind: "error", text: (d && d.error) || t("clean.relRestartFailed") });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setRelBusy(false));
+			}, [relBusy, t]);
+			// 「稍后」：只把提示收起来，暂存不动——下次启动照样会应用。
+			const dismissRestart = useCallback(() => {
+				setRelState((prev) => Object.assign({}, prev || {}, { dismissed: true }));
+			}, []);
+			const applyReleaseUpdate = useCallback(() => {				if (relBusy || !relState || !relState.hasUpdate || !relState.asset) return;
+				setRelBusy(true);
+				fetch("/dsh-purge-safe/release-update", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ assetUrl: relState.asset.url, version: relState.remoteVersion }),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok) {
+							setRelState((prev) => Object.assign({}, prev || {}, { staged: d.version }));
+							setNotice({ kind: "ok", text: t("clean.relStaged") });
+						} else {
+							setNotice({ kind: "error", text: (d && d.error) || t("clean.relFailed") });
+						}
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setRelBusy(false));
+			}, [relBusy, relState, t]);
+			useEffect(() => {
+				let alive = true;
+				fetch("/dsh-purge-safe/armor", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => { if (alive) setArmorState(d && d.ok !== false ? d : null); })
+					.catch(() => { if (alive) setArmorState(null); });
+				return () => { alive = false; };
+			}, []);
+			const toggleArmor = useCallback(() => {
+				if (armorBusy || !armorState) return;
+				setArmorBusy(true);
+				const action = armorState.enabled ? "off" : "on";
+				fetch("/dsh-purge-safe/armor", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ action }),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok !== false) setArmorState(d);
+						else setNotice({ kind: "error", text: (d && d.error) || t("clean.armorFailed") });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setArmorBusy(false));
+			}, [armorBusy, armorState, t]);
+			useEffect(() => {
+				let alive = true;
+				fetch("/dsh-purge-safe/kernel", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => { if (alive) setFkState(d && d.ok !== false ? d : null); })
+					.catch(() => { if (alive) setFkState(null); });
+				return () => { alive = false; };
+			}, []);
+			const toggleFamilyKernel = useCallback(() => {				if (fkBusy || !fkState) return;
+				setFkBusy(true);
+				const next = !fkState.enabled;
+				fetch("/dsh-purge-safe/kernel", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ enabled: next }),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok) setFkState((prev) => Object.assign({}, prev || {}, { enabled: d.enabled === true }));
+						else setNotice({ kind: "error", text: (d && d.error) || t("clean.kernelFailed") });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setFkBusy(false));
+			}, [fkBusy, fkState, t]);
 			const patchBusyRef = useRef(false);
 			const statusReloadTimerRef = useRef(null);
 			const statusReloadTriesRef = useRef(0);
@@ -4421,6 +4595,69 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricBackup")),
 								h("b", null, s.has_backup ? t("metric.bak.yes") : t("metric.bak.no")),
 								h("span", null, t("metric.bak.hint")),
+							),
+							h("div", { className: "dshp-metric dshp-metric-kernel", "data-family-kernel": fkState ? (fkState.enabled ? "on" : "off") : "loading" },								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricKernel")),
+								h("b", null, fkState ? (fkState.enabled ? t("clean.kernelOn") : t("clean.kernelOff")) : "…"),
+								h("button", {
+									type: "button",
+									className: "dshp-btn" + (fkState && fkState.enabled ? " dshp-btn-primary" : ""),
+									disabled: fkBusy || !fkState,
+									onClick: toggleFamilyKernel,
+									"aria-pressed": Boolean(fkState && fkState.enabled),
+								}, fkBusy ? t("clean.kernelBusy") : (fkState && fkState.enabled ? t("clean.kernelDisable") : t("clean.kernelEnable"))),
+								h("span", null, t("clean.kernelHint")),
+							),
+							h("div", { className: "dshp-metric dshp-metric-armor", "data-armor": armorState ? (armorState.enabled ? "on" : "off") : "loading" },
+								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricArmor")),
+								h("b", null, armorState ? (armorState.enabled ? t("clean.armorOn") : t("clean.armorOff")) : "…"),
+								h("button", {
+									type: "button",
+									className: "dshp-btn" + (armorState && armorState.enabled ? " dshp-btn-primary" : ""),
+									disabled: armorBusy || !armorState,
+									onClick: toggleArmor,
+									"aria-pressed": Boolean(armorState && armorState.enabled),
+								}, armorBusy ? t("clean.kernelBusy") : (armorState && armorState.enabled ? t("clean.armorDisable") : t("clean.armorEnable"))),
+								h("span", null, armorState && armorState.mode ? t("clean.armorMode") + " · " + String(armorState.effectiveMode || armorState.mode) : t("clean.armorHint")),
+							),
+							h("div", { className: "dshp-metric dshp-metric-release", "data-release": !relState ? "idle" : (relState.staged ? "staged" : (relState.hasUpdate ? "available" : "current")) },
+								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricRelease")),
+								h("b", null, !relState
+									? (localVer ? "v" + localVer : "—")
+									: relState.staged
+										? "v" + relState.staged
+										: (relState.hasUpdate ? "v" + relState.remoteVersion + " " + t("clean.relAvailable") : t("clean.relCurrent"))),
+								h("button", {
+									type: "button",
+									className: "dshp-btn" + (relState && relState.hasUpdate && !relState.staged ? " dshp-btn-primary" : ""),
+									disabled: relBusy || Boolean(relState && relState.staged && relState.dismissed),
+									onClick: relState && relState.staged
+										? (relState.dismissed ? checkReleaseUpdate : restartAfterUpdate)
+										: (relState && relState.hasUpdate ? applyReleaseUpdate : checkReleaseUpdate),
+									"aria-label": t("clean.metricRelease"),
+								}, relBusy
+									? t("clean.kernelBusy")
+									: relState && relState.staged
+										? (relState.dismissed ? t("clean.relCheck") : t("clean.relRestartNow"))
+										: relState && relState.hasUpdate
+											? t("clean.relUpdate")
+											: t("clean.relCheck")),
+								relState && relState.staged && !relState.dismissed
+									? h("button", {
+										type: "button",
+										className: "dshp-btn",
+										style: { marginTop: "4px" },
+										onClick: dismissRestart,
+									}, t("clean.relLater"))
+									: null,
+								h("span", null, !relState
+									? t("clean.relHint")
+									: relState.ok === false
+										? (relState.error || t("clean.relFailed"))
+										: relState.staged
+											? (relState.dismissed ? t("clean.relStagedHint") : t("clean.relStagedHintLater"))
+											: relState.hasUpdate
+												? t("clean.relUpdateHint")
+												: t("clean.relCurrentHint")),
 							),
 						) : h("div", { className: "dshp-metrics" },
 							h("div", { className: "dshp-metric" }, h("div", { className: "dshp-skel" }), h("div", { className: "dshp-skel", style: { width: "40%" } })),
@@ -5401,6 +5638,21 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			const t = typeof props.t === "function" ? props.t : ((key) => key);
 			const { theme } = useProductTheme();
 			const [studioChapter, setStudioChapter] = useState("patches");
+			// 侧栏「补丁」tab 上的更新红点：挂载时读一次缓存（不联网），
+			// 有新版本或已下载待重启就点亮，用户一眼能看到。
+			const [updateDot, setUpdateDot] = useState(false);
+			useEffect(() => {
+				let alive = true;
+				fetch("/dsh-purge-safe/release-check", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => {
+						if (!alive || !d) return;
+						const badge = d.badge || {};
+						if (d.hasUpdate || badge.hasUpdate || badge.pending) setUpdateDot(true);
+					})
+					.catch(() => { /* 读不到就不点亮 */ });
+				return () => { alive = false; };
+			}, []);
 			const chapters = [
 				{ id: "patches", label: t("clean.patches"), description: t("studio.nav.patches") },
 				{ id: "prompt", label: t("override.title"), description: t("studio.nav.prompt") },
@@ -5449,7 +5701,10 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 									else if (event.key === "End") chooseStudioChapter(event, chapters[chapters.length - 1]);
 								},
 							},
-								h("span", { className: "dshp-studio-nav-label" }, chapter.label),
+								h("span", { className: "dshp-studio-nav-label" }, chapter.label,
+									updateDot && chapter.id === "patches"
+										? h("span", { className: "dshp-dot", role: "status", "aria-label": t("clean.relAvailable") })
+										: null),
 								h("small", { className: "dshp-studio-nav-description" }, chapter.description),
 							)),
 						),

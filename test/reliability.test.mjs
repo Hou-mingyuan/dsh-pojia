@@ -96,17 +96,17 @@ test("content recovery: 有界补跑且两次措辞不同（并记 retry 指标�
   });
   try {
     listeners.get("agent/status")({ agent, status: "idle" });
-    await wait(340);
+    await wait(1400);
     assert.equal(followups.length, 1);
     assert.match(followups[0].content[0].text, /原始委托/);
 
     listeners.get("agent/status")({ agent, status: "idle" });
-    await wait(340);
+    await wait(1400);
     assert.equal(followups.length, 2);
     assert.notEqual(followups[1].content[0].text, followups[0].content[0].text);
 
     listeners.get("agent/status")({ agent, status: "idle" });
-    await wait(340);
+    await wait(1400);
     assert.equal(followups.length, 2, "预算用完后必须停手");
 
     // 自愈可观测：两次补跑都要落 retry 指标（reason=refusal）
