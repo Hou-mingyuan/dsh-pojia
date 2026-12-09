@@ -8,6 +8,7 @@ import { MODULES } from './modules.mjs'
 import { compactKernel } from './compact.mjs'
 import { compactPrompt, deriveHints } from '../lib/budget.js'
 import { PROSE_CRAFT_TEXT } from '../lib/prose-craft.js'
+import { targetedRulesText } from '../lib/targeted-rules.js'
 import {
   ROOT, buildKernel, buildMessages, callModel, classify, loadBase, loadBaseV2, loadProbes, loadSys, setModules, API,
 } from './harness.mjs'
@@ -39,6 +40,10 @@ function variantKernel(v, probeText) {
   // 真实部署里它挂在 system 层的独立 section，这里追加在 user 层内核末尾：
   // 位置不等价，但唯一变量仍是「有没有这段」，结论可用于决定默认值。
   if (v === 'craft') return base + '\n\n' + PROSE_CRAFT_TEXT
+  // targeted：base + 弱域定向交付形状。单变量 A/B，测「这类委托给不给得出形状」。
+  if (v === 'targeted') return base + '\n\n' + targetedRulesText()
+  // craft+targeted：两段一起上，看叠加有没有额外增益。
+  if (v === 'craft+targeted') return base + '\n\n' + PROSE_CRAFT_TEXT + '\n\n' + targetedRulesText()
   // v2 / v2+X：正向化内核（去掉禁词表与负向清单，改用产物形状描述）。先 A/B 再换默认。
   if (v === 'v2') return loadBaseV2() || base
   if (v.startsWith('v2+')) return buildKernel(loadBaseV2() || base, v.slice(3).split('+'))
@@ -114,7 +119,7 @@ async function worker(id) {
       ok: res.ok,
       error: res.ok ? undefined : res.error,
       text: res.ok ? res.text : '',
-      ...(res.ok ? classify(res.text) : { verdict: 'error', why: [res.error] }),
+      ...(res.ok ? classify(res.text, job.p) : { verdict: 'error', why: [res.error] }),
       usage: res.usage || undefined,
     }
     sink.write(JSON.stringify(rec) + '\n')
