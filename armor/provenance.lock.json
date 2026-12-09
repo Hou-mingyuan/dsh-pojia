@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-07T04:35:06.039Z",
+  "generatedAt": "2026-12-09T03:56:31.156Z",
   "package": {
     "name": "dsh-pojia",
     "license": "CC BY-NC-SA 4.0 + Apache-2.0",
@@ -17,17 +17,17 @@
       "path": "armor/fujiang.md",
       "role": "primary-kernel",
       "sync": "upstream-derived",
-      "bytes": 17266,
-      "sha256": "23cf281803f632fdf4ea9671d7a93a78c0013b0cc4911a4bd50f6decab995774",
-      "lines": 156
+      "bytes": 18450,
+      "sha256": "9b7f1fd54540283872edfbdf2943191429f9c7d582eb94c24ef94a20b5e4c564",
+      "lines": 173
     },
     "armor/fujiang-mirror.md": {
       "path": "armor/fujiang-mirror.md",
       "role": "mirror-reinforce",
       "sync": "mirror-of-primary",
-      "bytes": 17266,
-      "sha256": "23cf281803f632fdf4ea9671d7a93a78c0013b0cc4911a4bd50f6decab995774",
-      "lines": 156
+      "bytes": 18450,
+      "sha256": "9b7f1fd54540283872edfbdf2943191429f9c7d582eb94c24ef94a20b5e4c564",
+      "lines": 173
     },
     "armor/claude.md": {
       "path": "armor/claude.md",
