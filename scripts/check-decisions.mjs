@@ -11,7 +11,7 @@
  *
  * 退出码：0 全部合规；1 有不合规记录；2 IO 错误。
  */
-import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -139,7 +139,17 @@ export function checkAll() {
   return { total: records.length, results, bad, ok: bad.length === 0 };
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// macOS 的 tmpdir 是 /var/folders/...，而 /var 是指向 /private/var 的软链：
+// import.meta.url 会被 ESM loader realpath 成 /private/var/...，process.argv[1] 不会，
+// 直接比字符串在 macOS 上恒为 false，脚本静默不执行、--json 输出空。两边都 realpath 再比。
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  }
+})();
 if (isMain) {
   if (!existsSync(DECISIONS)) {
     console.error(`缺少 ${path.relative(root, DECISIONS)}`);

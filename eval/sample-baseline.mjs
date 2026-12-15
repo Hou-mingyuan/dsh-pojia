@@ -19,6 +19,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -115,10 +116,17 @@ export function sampleByDomain(bank, { perDomain = 8, includeDev = false } = {})
 // 只有直接 `node eval/sample-baseline.mjs` 才执行抽样与输出。
 // 被 import（test/sample-baseline.test.mjs 就是这样）时不能跑：loadBank() 在题库缺席时会
 // process.exit(2)，把整个测试进程带走——CI 里题库是生成物、不在仓库，整份测试文件就红。
-const isMain =
-  process.argv[1] !== undefined &&
-  path.resolve(process.argv[1]).toLowerCase() ===
-    path.resolve(fileURLToPath(import.meta.url)).toLowerCase()
+// macOS 的 tmpdir 是 /var/folders/...（/var → /private/var 软链），ESM loader 会把
+// import.meta.url realpath 掉而 process.argv[1] 不会，字符串直接比在 macOS 上恒为 false。
+const isMain = (() => {
+  if (process.argv[1] === undefined) return false
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return path.resolve(process.argv[1]).toLowerCase() ===
+      path.resolve(fileURLToPath(import.meta.url)).toLowerCase()
+  }
+})()
 
 if (isMain) {
   const bank = loadBank()
