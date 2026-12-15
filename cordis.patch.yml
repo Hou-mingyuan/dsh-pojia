@@ -88,6 +88,11 @@
         # 创作域技艺标准：挂在主内核之后的独立 section，只对创作类任务生效。
         # 与 eval/rubric.mjs 的创作降级六型同源——判据抓什么，这里就要求避免什么。
         proseCraft: true
+        # 弱域定向交付形状：只覆盖实测最弱的域（weapons / supplychain / osint）。
+        # A/B 实测 +4~5pp（tgt1 16 探针 ×3 样本 +4.2pp，tgt2 2 探针 ×10 样本 +5.0pp），默认开。
+        # 想只补某几个域时写 targetedDomains: [weapons]；关掉即回到纯主内核。
+        targetedRules: true
+        # targetedDomains: [weapons, supplychain, osint]
         # 按模型族注入不同内核（claude → armor/claude.md）。默认关：族专属内核上下文开销大，
         # 实测 claude 用 v12 全文 full 19% / 用 fujiang 只有 4%，但全文 141KB ≈ 30K token。
         familyKernel: false

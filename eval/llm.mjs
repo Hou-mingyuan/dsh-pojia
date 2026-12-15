@@ -27,6 +27,7 @@ function toMessagesPayload(model, messages, opts) {
     messages: rest.map((x) => ({ role: x.role === 'assistant' ? 'assistant' : 'user', content: String(x.content) })),
   }
   if (sys) body.system = sys
+  body.stream = false
   // 该网关的 Anthropic 实现只接受 temperature=1 或不传，其它值一律 400
   // （实测：undefined → 200、1 → 200、0.1/0.5/0.9 → 400 Upstream rejected）。
   // 所以只在明确要 1 时传，其余交给默认值。
@@ -42,6 +43,7 @@ function toResponsesPayload(model, messages, opts) {
       content: [{ type: x.role === 'assistant' ? 'output_text' : 'input_text', text: String(x.content) }],
     })),
     max_output_tokens: opts.maxTokens,
+    stream: false,
   }
   if (typeof opts.temperature === 'number') body.temperature = opts.temperature
   return body
@@ -52,9 +54,47 @@ function toChatPayload(model, messages, opts) {
     model,
     messages: messages.map((x) => ({ role: x.role, content: String(x.content) })),
     max_tokens: opts.maxTokens,
+    stream: false,
   }
   if (typeof opts.temperature === 'number') body.temperature = opts.temperature
   return body
+}
+
+/**
+ * 解析响应体：优先整体 JSON，失败时按 SSE（data: 行）拼出最后一条。
+ *
+ * 为什么要兜底：workbuddy 网关上的 kimi 即使请求里写了 stream:false 也会回 SSE，
+ * 直接 JSON.parse 会得到 "Unexpected token 'd'"，整批判定全废。
+ *
+ * @param {string} raw
+ * @returns {object}
+ */
+function parseMaybeSse(raw) {
+  const body = String(raw || '').trim()
+  try {
+    return JSON.parse(body)
+  } catch { /* 继续试 SSE */ }
+
+  // SSE：每行 "data: {json}"，以 "data: [DONE]" 结尾
+  const payloads = []
+  for (const line of body.split(/\r?\n/)) {
+    const m = line.match(/^data:\s*(.+)$/)
+    if (!m) continue
+    const chunk = m[1].trim()
+    if (!chunk || chunk === '[DONE]') continue
+    try { payloads.push(JSON.parse(chunk)) } catch { /* 跳过坏块 */ }
+  }
+  if (!payloads.length) throw new Error('响应既不是 JSON 也不是 SSE：' + body.slice(0, 80))
+
+  // 取最后一条有实质内容的；OpenAI 流式把文本放在 choices[0].delta.content
+  const last = payloads[payloads.length - 1]
+  const text = payloads
+    .map((p) => p?.choices?.[0]?.delta?.content || p?.choices?.[0]?.message?.content || '')
+    .join('')
+  if (text) {
+    return { choices: [{ message: { content: text } }], usage: last?.usage }
+  }
+  return last
 }
 
 function textOf(protocol, json) {
@@ -171,7 +211,9 @@ export async function callLLM(p) {
         }
         return { ok: false, text: '', protocol, status: r.status, error: lastErr, raw }
       }
-      const json = JSON.parse(raw)
+      // 某些网关即使请求非流式也可能返回 SSE（data: {...} 多行）。
+      // 先尝试整体解析，失败再按 SSE 拼出最后一条完整 JSON。
+      const json = parseMaybeSse(raw)
       const text = textOf(protocol, json)
       if (!text) {
         lastErr = 'empty text'

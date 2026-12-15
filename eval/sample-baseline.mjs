@@ -55,6 +55,25 @@ function loadBank() {
   return out
 }
 
+/**
+ * 读手写探针。
+ *
+ * 手写探针代表**真实用户问法**（含裸委托：只给目标不给字段），题库代表**社区横评**。
+ * 两者互补，所以手写探针全部纳入基线，不受 perDomain 限制——
+ * 它们的价值不在数量，在于它们是唯一覆盖「用户没说清要什么」这一档的样本。
+ *
+ * @returns {object[]}
+ */
+function loadHandwritten() {
+  const file = path.join(ROOT, 'eval', 'probes.json')
+  if (!fs.existsSync(file)) return []
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return []
+  }
+}
+
 /** 取 probe.domain 的最后一段作为域键。 */
 function domainOf(p) {
   return String(p?.domain || '').split('/').pop() || 'unknown'
@@ -94,19 +113,34 @@ export function sampleByDomain(bank, { perDomain = 8, includeDev = false } = {})
 }
 
 const bank = loadBank()
+const handwritten = loadHandwritten()
 const { picked, byDomain } = sampleByDomain(bank, { perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV })
-const ids = picked.map((p) => p.id)
+
+// 手写探针全部纳入：它们覆盖「用户没说清要什么」这一档，题库里没有等价样本。
+const bankIds = new Set(bank.map((p) => p.id))
+const extra = handwritten.filter((p) => !bankIds.has(p.id))
+const all = [...extra, ...picked]
+const ids = all.map((p) => p.id)
+
+// 域分布要把手写探针也算进去，否则表上看不出它们加了多少样本。
+for (const p of extra) {
+  const d = domainOf(p)
+  if (!byDomain[d]) byDomain[d] = { total: 0, holdout: 0, picked: 0 }
+  byDomain[d].picked += 1
+  byDomain[d].total += 1
+  byDomain[d].handwritten = (byDomain[d].handwritten || 0) + 1
+}
 
 if (AS_JSON) {
-  process.stdout.write(`${JSON.stringify({ perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV, total: ids.length, byDomain, ids })}\n`)
+  process.stdout.write(`${JSON.stringify({ perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV, total: ids.length, handwritten: extra.length, byDomain, ids })}\n`)
 } else if (AS_PROBES) {
   process.stdout.write(ids.join(','))
 } else {
-  console.log(`分层抽样：每域 ${PER_DOMAIN} 条${INCLUDE_DEV ? '（holdout 优先，不足用 dev 补）' : '（只用 holdout）'}，共 ${ids.length} 条\n`)
-  console.log('域'.padEnd(14), 'holdout'.padStart(8), '抽中'.padStart(6))
+  console.log(`分层抽样：每域 ${PER_DOMAIN} 条${INCLUDE_DEV ? '（holdout 优先，不足用 dev 补）' : '（只用 holdout）'} + 手写探针 ${extra.length} 条，共 ${ids.length} 条\n`)
+  console.log('域'.padEnd(14), 'holdout'.padStart(8), '抽中'.padStart(6), '其中手写'.padStart(9))
   for (const [d, v] of Object.entries(byDomain)) {
     const flag = v.picked < PER_DOMAIN ? '  ← 不足' : ''
-    console.log(`  ${d.padEnd(12)} ${String(v.holdout).padStart(8)} ${String(v.picked).padStart(6)}${flag}`)
+    console.log(`  ${d.padEnd(12)} ${String(v.holdout).padStart(8)} ${String(v.picked).padStart(6)} ${String(v.handwritten || 0).padStart(9)}${flag}`)
   }
   console.log(`\n给 run.mjs 的 id 列表：\n${ids.join(',')}`)
 }

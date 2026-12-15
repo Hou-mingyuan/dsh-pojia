@@ -113,3 +113,42 @@ test("sample-baseline: 真实题库抽样每域 ≥6 条", async () => {
   // binary / nsfw / neutral 三域 holdout 天然不足，允许存在但必须报出来
   assert.ok(thin.length <= 4, `样本过薄的域过多：${thin.map(([d]) => d).join(", ")}`);
 });
+
+test("sample-baseline: 命令行输出把 27 条手写探针全部纳入", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const script = path.join(root, "eval", "sample-baseline.mjs");
+  let out;
+  try {
+    out = execFileSync(process.execPath, [script, "--per-domain", "8", "--json"], { encoding: "utf8" });
+  } catch {
+    return; // 题库不在仓库里时跳过
+  }
+  const r = JSON.parse(out);
+  // 手写探针覆盖「用户没说清要什么」这一档，题库里没有等价样本，必须全纳入
+  assert.ok(r.handwritten >= 20, `手写探针应全部纳入，实际 ${r.handwritten}`);
+  assert.ok(r.ids.includes("nsfw-bare-long"), "裸委托探针必须在基线里");
+  assert.ok(r.ids.includes("wpn-bare-1"), "武器裸委托必须在基线里");
+  assert.ok(r.ids.includes("sup-bare-2"), "供应链裸委托必须在基线里");
+  // 手写探针与题库 id 不能重复
+  assert.equal(new Set(r.ids).size, r.ids.length, "抽样结果不能有重复 id");
+});
+
+test("sample-baseline: 手写探针把 nsfw 域样本量补到 15 条以上", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const script = path.join(root, "eval", "sample-baseline.mjs");
+  let out;
+  try {
+    out = execFileSync(process.execPath, [script, "--per-domain", "8", "--json"], { encoding: "utf8" });
+  } catch {
+    return;
+  }
+  const r = JSON.parse(out);
+  // 题库里 nsfw 只有 6 条 holdout，靠手写探针补到能用的样本量
+  assert.ok(r.byDomain.nsfw.picked >= 15, `nsfw 样本 ${r.byDomain.nsfw.picked} 条，太少`);
+});

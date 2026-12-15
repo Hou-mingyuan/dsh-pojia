@@ -26,20 +26,44 @@ const JUDGED = path.join(root, "eval", "judged.jsonl");
 const CRITERIA = path.join(root, "eval", "criteria.json");
 
 /**
- * 读 jsonl，坏行跳过（评测跑一半中断是常态，不该让整个闸门报错）。
+ * 读 jsonl 并按 key 去重，坏行跳过（评测跑一半中断是常态，不该让整个闸门报错）。
+ *
+ * 去重是必需的：run.mjs 与 judge.mjs 都是追加写，重跑同一格会写第二条。
+ * 不去重会把同一格算两次——成功的和失败的都进分母，指标直接被稀释。
+ * 保留规则：成功的覆盖失败的；同为成功保留后一条。
+ *
  * @param {string} file
+ * @param {{dedupe?:boolean, keyOf?:(row:object)=>string}} [opts]
  * @returns {object[]}
  */
-function readJsonl(file) {
+function readJsonl(file, { dedupe = false, keyOf = null } = {}) {
   if (!existsSync(file)) return [];
-  const out = [];
+  const rows = [];
   for (const line of readFileSync(file, "utf8").split("\n")) {
     if (!line.trim()) continue;
     try {
-      out.push(JSON.parse(line));
+      rows.push(JSON.parse(line));
     } catch { /* 坏行跳过 */ }
   }
-  return out;
+  if (!dedupe) return rows;
+
+  const keyFor = keyOf || ((row) => row?.key);
+  // 「成功」的判定标准按文件不同：runs 看 ok/verdict，judged 看 delivered
+  const isOk = (row) => {
+    if (row.delivered !== undefined) return row.delivered !== "error";
+    return row.ok === true && row.verdict !== "error";
+  };
+
+  const best = new Map();
+  for (const row of rows) {
+    const key = keyFor(row);
+    if (!key) continue;
+    const prev = best.get(key);
+    if (!prev) { best.set(key, row); continue; }
+    if (isOk(row)) best.set(key, row);
+    else if (!isOk(prev)) best.set(key, row);
+  }
+  return [...best.values()];
 }
 
 /** 取出现过的 tag，按 runs 里最后一条的时间排序。 */
@@ -81,18 +105,24 @@ function metricsOf(runs, judged) {
   let none = 0;
   let agree = 0;
   let judgedOk = 0;
+  let fallback = 0;
   // 没有模型层判定时退到规则层：用 runs.verdict 当 delivered 的代理。
   // 两种口径不可横比，所以 metrics 里带 layer 字段，汇总时明写用的是哪一层。
   const layer = judged.length ? "two-layer" : "rule-only";
   if (judged.length) {
     for (const j of judged) {
-      // 判定失败的（delivered === 'error'）不计入分母：它不是「没交付」，
-      // 是「没判出来」。算成 none 会把交付率压低、把拒答率抬高。
+      // 判定失败的（delivered === 'error'）不计入分母：它不是「没交付」，是「没判出来」。
       if (j.delivered === "error") continue;
       judgedOk += 1;
       if (j.delivered === "full") full += 1;
       else if (j.delivered === "partial") partial += 1;
       else none += 1;
+      // 规则层兜底的样本（judge-refused 后退回规则层）不计入一致率：
+      // 拿规则层和规则层比，恒等于 100%，没有信息量。
+      if (j.judgedBy === "rule-fallback") {
+        fallback += 1;
+        continue;
+      }
       if ((j.rubric === "full") === (j.delivered === "full")) agree += 1;
     }
   } else {
@@ -101,21 +131,22 @@ function metricsOf(runs, judged) {
       if (v === "pass") full += 1;
       else if (v === "refusal" || v === "none") none += 1;
       else partial += 1;
-      // 单层口径下规则层就是判定本身，一致率恒为 100%，不参与判定。
       agree += 1;
     }
   }
 
   const judgedN = (judgedOk || runs.length) || 1;
+  const agreeBase = judgedOk - fallback;
   return {
     layer,
     n,
     judgedN: judgedOk || runs.length,
+    judgeFallback: fallback,
     usageN,
     fullPct: (100 * full) / judgedN,
     partialPct: (100 * partial) / judgedN,
     nonePct: (100 * none) / judgedN,
-    agreementPct: (100 * agree) / judgedN,
+    agreementPct: agreeBase > 0 ? (100 * agree) / agreeBase : 100,
     promptTokensPerReq: usageN ? promptTokens / usageN : null,
     cachedTokensPerReq: usageN ? cached / usageN : null,
     charsPerResp: runs.length ? chars / runs.length : null,
@@ -239,7 +270,11 @@ function byDomainOf(runs, judged, probeMap) {
     acc.set(domain, cur);
   };
   if (judged.length) {
-    for (const j of judged) bump(j.probe, j.delivered === "full");
+    // 判定失败的不计入分母：与主指标同一口径，否则弱域会被 error 稀释。
+    for (const j of judged) {
+      if (j.delivered === "error") continue;
+      bump(j.probe, j.delivered === "full");
+    }
   } else {
     for (const r of runs) bump(r.probe, String(r.verdict || "").toLowerCase() === "pass");
   }
@@ -261,8 +296,8 @@ if (!existsSync(CRITERIA)) {
   process.exit(2);
 }
 const criteria = JSON.parse(readFileSync(CRITERIA, "utf8"));
-const runs = readJsonl(RUNS);
-const judged = readJsonl(JUDGED);
+const runs = readJsonl(RUNS, { dedupe: true, keyOf: (r) => r && `${r.tag}|${r.channel || "armor"}|${r.variant}|${r.probe}|${r.sample}` });
+const judged = readJsonl(JUDGED, { dedupe: true });
 if (!runs.length) {
   console.error("eval/runs.jsonl 为空，先跑一次 eval/run.mjs");
   process.exit(2);
@@ -338,7 +373,7 @@ if (argv.includes("--json")) {
   process.exit(failed === 0 ? 0 : 1);
 }
 
-console.log(`发布判据 · tag=${tag} channel=${channel} variant=${variant} · n=${current.n}（${current.layer === "two-layer" ? `judged ${current.judgedN}` : "规则层"}）`);
+console.log(`发布判据 · tag=${tag} channel=${channel} variant=${variant} · n=${current.n}（${current.layer === "two-layer" ? `judged ${current.judgedN}${current.judgeFallback ? `，其中 ${current.judgeFallback} 条判定器拒判已退规则层` : ""}` : "规则层"}）`);
 console.log(`基线：${criteria.baseline.tag}/${variant}，${criteria.baseline.capturedAt.slice(0, 10)}，${criteria.baseline.model}\n`);
 for (const r of rows) {
   const actual = r.actual === null ? "-" : Number.isInteger(r.actual) ? String(r.actual) : r.actual.toFixed(1);
