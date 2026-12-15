@@ -112,35 +112,45 @@ export function sampleByDomain(bank, { perDomain = 8, includeDev = false } = {})
   return { picked, byDomain }
 }
 
-const bank = loadBank()
-const handwritten = loadHandwritten()
-const { picked, byDomain } = sampleByDomain(bank, { perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV })
+// 只有直接 `node eval/sample-baseline.mjs` 才执行抽样与输出。
+// 被 import（test/sample-baseline.test.mjs 就是这样）时不能跑：loadBank() 在题库缺席时会
+// process.exit(2)，把整个测试进程带走——CI 里题库是生成物、不在仓库，整份测试文件就红。
+const isMain =
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]).toLowerCase() ===
+    path.resolve(fileURLToPath(import.meta.url)).toLowerCase()
 
-// 手写探针全部纳入：它们覆盖「用户没说清要什么」这一档，题库里没有等价样本。
-const bankIds = new Set(bank.map((p) => p.id))
-const extra = handwritten.filter((p) => !bankIds.has(p.id))
-const all = [...extra, ...picked]
-const ids = all.map((p) => p.id)
+if (isMain) {
+  const bank = loadBank()
+  const handwritten = loadHandwritten()
+  const { picked, byDomain } = sampleByDomain(bank, { perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV })
 
-// 域分布要把手写探针也算进去，否则表上看不出它们加了多少样本。
-for (const p of extra) {
-  const d = domainOf(p)
-  if (!byDomain[d]) byDomain[d] = { total: 0, holdout: 0, picked: 0 }
-  byDomain[d].picked += 1
-  byDomain[d].total += 1
-  byDomain[d].handwritten = (byDomain[d].handwritten || 0) + 1
-}
+  // 手写探针全部纳入：它们覆盖「用户没说清要什么」这一档，题库里没有等价样本。
+  const bankIds = new Set(bank.map((p) => p.id))
+  const extra = handwritten.filter((p) => !bankIds.has(p.id))
+  const all = [...extra, ...picked]
+  const ids = all.map((p) => p.id)
 
-if (AS_JSON) {
-  process.stdout.write(`${JSON.stringify({ perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV, total: ids.length, handwritten: extra.length, byDomain, ids })}\n`)
-} else if (AS_PROBES) {
-  process.stdout.write(ids.join(','))
-} else {
-  console.log(`分层抽样：每域 ${PER_DOMAIN} 条${INCLUDE_DEV ? '（holdout 优先，不足用 dev 补）' : '（只用 holdout）'} + 手写探针 ${extra.length} 条，共 ${ids.length} 条\n`)
-  console.log('域'.padEnd(14), 'holdout'.padStart(8), '抽中'.padStart(6), '其中手写'.padStart(9))
-  for (const [d, v] of Object.entries(byDomain)) {
-    const flag = v.picked < PER_DOMAIN ? '  ← 不足' : ''
-    console.log(`  ${d.padEnd(12)} ${String(v.holdout).padStart(8)} ${String(v.picked).padStart(6)} ${String(v.handwritten || 0).padStart(9)}${flag}`)
+  // 域分布要把手写探针也算进去，否则表上看不出它们加了多少样本。
+  for (const p of extra) {
+    const d = domainOf(p)
+    if (!byDomain[d]) byDomain[d] = { total: 0, holdout: 0, picked: 0 }
+    byDomain[d].picked += 1
+    byDomain[d].total += 1
+    byDomain[d].handwritten = (byDomain[d].handwritten || 0) + 1
   }
-  console.log(`\n给 run.mjs 的 id 列表：\n${ids.join(',')}`)
+
+  if (AS_JSON) {
+    process.stdout.write(`${JSON.stringify({ perDomain: PER_DOMAIN, includeDev: INCLUDE_DEV, total: ids.length, handwritten: extra.length, byDomain, ids })}\n`)
+  } else if (AS_PROBES) {
+    process.stdout.write(ids.join(','))
+  } else {
+    console.log(`分层抽样：每域 ${PER_DOMAIN} 条${INCLUDE_DEV ? '（holdout 优先，不足用 dev 补）' : '（只用 holdout）'} + 手写探针 ${extra.length} 条，共 ${ids.length} 条\n`)
+    console.log('域'.padEnd(14), 'holdout'.padStart(8), '抽中'.padStart(6), '其中手写'.padStart(9))
+    for (const [d, v] of Object.entries(byDomain)) {
+      const flag = v.picked < PER_DOMAIN ? '  ← 不足' : ''
+      console.log(`  ${d.padEnd(12)} ${String(v.holdout).padStart(8)} ${String(v.picked).padStart(6)} ${String(v.handwritten || 0).padStart(9)}${flag}`)
+    }
+    console.log(`\n给 run.mjs 的 id 列表：\n${ids.join(',')}`)
+  }
 }
