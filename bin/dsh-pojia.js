@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import * as core from "../lib/core.js";
 import * as rules from "../lib/rules.js";
 import * as persona from "../lib/persona.js";
@@ -82,8 +83,14 @@ async function collectDoctor() {
   try {
     personaInfo = { current: persona.readState().current, total: persona.listPersonas().length };
   } catch { /* 人设库还没就绪 */ }
+  // 注入内容指纹：只报字节数看不出「注进去的是不是现在这一版内核」
   let injectBytes = 0;
-  try { injectBytes = fs.statSync(state.override_path).size; } catch { /* 注入文件还没建 */ }
+  let injectHash = "";
+  try {
+    const buf = fs.readFileSync(state.override_path);
+    injectBytes = buf.length;
+    injectHash = createHash("sha256").update(buf).digest("hex").slice(0, 12);
+  } catch { /* 注入文件还没建 */ }
   const provider = readProviderInfo(state.dsh_home);
   const report = buildDoctor({
     state,
@@ -99,6 +106,7 @@ async function collectDoctor() {
     targets,
     pluginVersion: String(pkg.version || ""),
     injectBytes,
+    injectHash,
   });
   return { report, state, provider, targets, host, pluginVersion: String(pkg.version || "") };
 }

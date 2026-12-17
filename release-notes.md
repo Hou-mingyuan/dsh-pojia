@@ -1,3 +1,33 @@
+# 1.2.2
+
+DSH 0.3.0-rc.1 适配。宿主跨大版本重构（session 拆包、exec-host 改名、pi-ai 1.9、systemPromptUpdate 下沉到模型目录），原有 63 条清洗里 6 条锚点失效，本次全部修好，并新增 2 条接管迁移后的落点。
+
+### 中文
+
+- **沙箱升级阶梯（#13 / #14）**：0.3.0 把「同模式 / 更宽 / 更窄」拆成三个分支，报错文案从 `is not strictly wider than this call's current` 改成 `unsupported sandbox escalation from X to Y`，`approver.request` 的 `reason`/`displayReason` 又变成 `host` 三元。两条补丁补上新锚点，`#14` 的 marker 改挂注释本身，新旧两版产物都能识别。
+- **重复调用守卫（#18）**：`observe(exec)` → `observe(exec, result)`，回调多一个 `result` 参数。
+- **complete 预设注入段（#40）**：0.3.0 不再用 `sections:` 三元，改成 `presentation.sections = [completeSection]` 整段覆盖。新锚点按同一套折叠逻辑重放，注入段依旧排最前——这条不修，minimal 预设打开 complete 后破甲注入会被 complete 段整个挤掉。
+- **系统提示每轮刷新（#55 → #104）**：0.3.0 删掉了 `inHistory: preparedCall?.systemPromptUpdate === "in-history"`，判定下沉到 `llm-deepseek` 的 `const inHistory = model?.systemPromptUpdate === "in-history"`。新增 **#104** 直接钉成 `false`。
+- **pi-ai 顶层 system（#100 / 新增 #105）**：`flattenText(message)` 换成 `systemText(message.content)`；另新增 **#105** 把 `conversationUpdates()` 的 `systemPromptUpdate` 从 `in-history` 改成 `leading-only`，否则顶层 system 只在第一轮生效。
+- **Messages 的 system 字段（#72）**：多行块压成单行 if/else，`else` 分支改成 `[historySystem, text].filter(Boolean).join("\n\n")` 累加写法。
+- **新机制：`minDshVersion`**：补丁可声明最低宿主版本，`patchAppliesHere()` 读 `dsh/package.json` 比对 major.minor.patch 决定是否打。#105 用它挡住 0.2.2——那边 `#55` 已经从 agent-loop 侧改掉等价语义，不该再动已验证过的行为。
+- **沙箱/审批默认值（#7 / #8）**：0.3.0 的 `headless` 与 `cua-mcp` 两个 bundle 各自又写了一遍 `sandbox-policy.mode`（headless 还带 `inject: [headlessStartup]`），组合顺序排在 `base` 之后，只改 `base` 会被盖回去。而 0.3.0 的 `permission-presets` 新增了硬校验：推导出的 `(sandbox, approval)` 组合必须命中预设表，否则直接抛 `composed sandbox and approval defaults match no preset` **拒绝启动**。两条补丁的 `file` 扩到 `base + headless + cua-mcp`，`targetFiles` 新增 `cua-mcp` 目标。
+- **实测**：0.3.0-rc.1 上 64 条 applied / 0 失败 / 二次 apply 零变更；0.2.2-rc.5 上 63 条 applied + #104 可打 + #105 门控为 na；23 个被改文件全部 `node --check` 通过；自带测试 320 条全绿；`headless` 与 `web` profile 在补丁后都能启动到「缺 API key」这一步（此前 permission 校验直接崩）。
+
+### English
+
+Adapted to DSH 0.3.0-rc.1. The host went through a major refactor (session packages split, exec-host rename, pi-ai 1.9, `systemPromptUpdate` moved down into the model catalog), so 6 of the 63 cleanups lost their anchors. All six are fixed, plus 2 new patches for the moved landing points.
+
+- **Sandbox escalation (#13 / #14)**: 0.3.0 splits the same/wider/narrower decisions and rewrites the error copy; `approver.request` now carries a `host` ternary. New anchors added; #14's marker now keys off the comment so both old and new artifacts are recognised.
+- **Repeat-tool guard (#18)**: `observe(exec)` → `observe(exec, result)`.
+- **Complete preset inject (#40)**: 0.3.0 replaces the `sections:` ternary with `presentation.sections = [completeSection]`. The new anchor replays the same folding; without it, turning on `complete` in the minimal preset would drop the whole armor inject.
+- **System prompt refresh (#55 → #104)**: 0.3.0 deleted the agent-loop `inHistory` field and moved the decision into `llm-deepseek`. New patch **#104** pins it to `false`.
+- **pi-ai top-level system (#100 / new #105)**: `flattenText(message)` → `systemText(message.content)`; new **#105** flips `systemPromptUpdate` to `leading-only`.
+- **Messages system field (#72)**: single-line if/else with an accumulating `else` branch.
+- **New `minDshVersion` gate**: `patchAppliesHere()` compares `dsh/package.json` against the declared minimum. #105 uses it to stay off 0.2.2, where #55 already covers the same semantics.
+- **Sandbox/approval defaults (#7 / #8)**: 0.3.0's `headless` and `cua-mcp` bundles each write `sandbox-policy.mode` again (headless also adds `inject: [headlessStartup]`), and they compose *after* `base`, so patching only `base` gets overwritten. Meanwhile 0.3.0's `permission-presets` gained a hard check: the derived `(sandbox, approval)` pair must match a configured preset, or it throws `composed sandbox and approval defaults match no preset` and **refuses to boot**. Both patches now cover `base + headless + cua-mcp`, and `targetFiles` gained a `cua-mcp` entry.
+- **Verified**: 64 applied / 0 failed / idempotent second pass on 0.3.0-rc.1; 63 applied + #104 pending + #105 gated `na` on 0.2.2-rc.5; 23 touched files pass `node --check`; the 320-test suite is green; both `headless` and `web` profiles boot to the expected missing-API-key error instead of dying on the permission check.
+
 # 1.2.1
 
 装了就不用再手动找新版本：**启动自动查、面板亮红点、点一下更新、一键重启**。

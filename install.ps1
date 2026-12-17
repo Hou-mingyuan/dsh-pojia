@@ -36,8 +36,150 @@ function Write-Warn { param([string]$Msg) Write-Host "    [!] $Msg" -ForegroundC
 function Write-Err  { param([string]$Msg) Write-Host "    [X] $Msg" -ForegroundColor Red }
 
 function Get-Utf8([string]$Path) { return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8) }
+
+# 本次运行写过的 profile 文件（用于跨文件回滚）。
+# 单个文件写坏了 Set-Utf8 自己会还原；但如果 package.json 写成功、cordis.patch.yml
+# 校验失败，profile 就停在"bundles 里有插件、patch 里没有 insert"的半套状态。
+# 所以每次写之前把原文记在这里，任一环节失败就整体退回去 —— 用户重跑安装即可，
+# 不会带着一个半改过的 profile 去找问题。
+$script:WrittenFiles = @()
+
+function Undo-WrittenFiles {
+    if (-not $script:WrittenFiles -or $script:WrittenFiles.Count -eq 0) { return }
+    Write-Warn ("安装中断，回滚本次写入的 " + $script:WrittenFiles.Count + " 个 profile 文件")
+    for ($i = $script:WrittenFiles.Count - 1; $i -ge 0; $i--) {
+        $w = $script:WrittenFiles[$i]
+        try {
+            if ($null -eq $w.Original) {
+                if (Test-Path -LiteralPath $w.Path) { Remove-Item -LiteralPath $w.Path -Force }
+            } else {
+                [System.IO.File]::WriteAllText($w.Path, $w.Original, (New-Object System.Text.UTF8Encoding($false)))
+            }
+        } catch {
+            Write-Warn ("回滚失败（请手动检查）：" + $w.Path)
+        }
+    }
+    $script:WrittenFiles = @()
+}
+
+# 目录可写探测：与其让 Copy-Item 抛一屏红字，不如提前给一句人话。
+# （Program Files 下的 profile、只读盘、企业策略都会在这里就失败。）
+function Test-DirWritable([string]$Dir) {
+    try {
+        if (-not (Test-Path -LiteralPath $Dir)) { New-Item -ItemType Directory -Path $Dir -Force | Out-Null }
+        $probe = Join-Path $Dir (".pojia-write-probe-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+        [System.IO.File]::WriteAllText($probe, "ok")
+        Remove-Item -LiteralPath $probe -Force
+        return $true
+    } catch { return $false }
+}
+
+# 写文本的唯一出口：备份 → 原子替换 → 逐字读回校验 → 失败还原。
+#
+# 为什么不用 WriteAllText 直接写：
+#   1) 中途断电 / 杀进程会留下半截文件，profile 的 package.json 坏掉 DSH 就起不来；
+#   2) 写失败时原文件已经没了，用户手里没有任何退路。
+# 所以：首次写前留 <file>.pojia.bak（不覆盖，保留用户最初那一份），
+# 写临时文件再用 File.Replace 换上去（同卷原子），最后读回逐字比对，
+# 对不上就还原备份并抛错 —— 宁可这次装不上，也不留一个坏文件。
 function Set-Utf8([string]$Path, [string]$Text) {
-    [System.IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding($false)))
+    $backup = $Path + '.pojia.bak'
+    $existed = Test-Path -LiteralPath $Path
+    # 记首次写入前的样子（同一文件写多次只记第一次）
+    if (-not ($script:WrittenFiles | Where-Object { $_.Path -eq $Path })) {
+        $orig = $null
+        if ($existed) { $orig = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8) }
+        $script:WrittenFiles += [pscustomobject]@{ Path = $Path; Original = $orig }
+    }
+    if ($existed -and -not (Test-Path -LiteralPath $backup)) {
+        Copy-Item -LiteralPath $Path -Destination $backup -Force -ErrorAction SilentlyContinue
+    }
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $tmp = $Path + '.tmp-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    try {
+        [System.IO.File]::WriteAllText($tmp, $Text, (New-Object System.Text.UTF8Encoding($false)))
+        if ($existed) {
+            # File.Replace 要求目标存在且同卷；做不到就退回删+移（仍比原地写安全，至少临时文件已完整）
+            try { [System.IO.File]::Replace($tmp, $Path, $null) }
+            catch {
+                Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+                [System.IO.File]::Move($tmp, $Path)
+            }
+        } else {
+            [System.IO.File]::Move($tmp, $Path)
+        }
+    } catch {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+        throw
+    }
+    $back = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+    if ($back -cne $Text) {
+        if ($existed -and (Test-Path -LiteralPath $backup)) {
+            Copy-Item -LiteralPath $backup -Destination $Path -Force -ErrorAction SilentlyContinue
+        }
+        throw "写入校验失败（读回内容与预期不一致），已还原：$Path"
+    }
+}
+
+# 块外指纹：摘掉自己写的标记块之后剩下的文本。尾部换行不算差异 ——
+# 追加块时为保证 BEGIN 落在行首会补一个换行，那是块的一部分，不是用户内容。
+function Get-OutsideFingerprint([string]$Text) {
+    return (Get-TextSha256 ((Remove-ManagedBlock $Text).TrimEnd("`r", "`n")))
+}
+
+# 并发锁：两个安装进程同时改同一份 profile 会互相覆盖（读-改-写竞态）。
+# 用 CreateNew 原子创建（等价 POSIX 的 O_EXCL）；锁里记 pid + 时间，
+# pid 不存活 / 内容损坏 / 超过 120 秒都算陈旧并回收 —— 与 lib/lock.js 同一套规则。
+function Get-PojiaLock([string]$HomeDir) {
+    $lockFile = Join-Path $HomeDir '.pojia-install.lock'
+    $deadline = (Get-Date).AddSeconds(30)
+    while ($true) {
+        try {
+            $fs = [System.IO.File]::Open($lockFile, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+            try {
+                $payload = '{"pid":' + $PID + ',"host":"' + $env:COMPUTERNAME + '","at":"' + (Get-Date).ToString('o') + '"}'
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
+                $fs.Write($bytes, 0, $bytes.Length)
+            } finally { $fs.Close() }
+            return $lockFile
+        } catch [System.IO.IOException] {
+            # 锁已存在：先判断是不是陈旧
+            $stale = $false
+            if (Test-Path -LiteralPath $lockFile) {
+                try {
+                    $raw = [System.IO.File]::ReadAllText($lockFile, [System.Text.Encoding]::UTF8)
+                    $info = $raw | ConvertFrom-Json
+                    $holderPid = [int]$info.pid
+                    if (-not (Get-Process -Id $holderPid -ErrorAction SilentlyContinue)) { $stale = $true }
+                } catch { $stale = $true }   # 内容损坏 = 写一半崩了
+                $age = ((Get-Date) - (Get-Item -LiteralPath $lockFile).LastWriteTime).TotalSeconds
+                if ($age -gt 120) { $stale = $true }
+            } else { $stale = $true }
+            if ($stale) {
+                Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
+                continue
+            }
+            if ((Get-Date) -gt $deadline) {
+                throw ("另一个安装进程正在写 profile（" + $lockFile + "）。等它结束再试；确认没有在跑的话，删掉这个文件。")
+            }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+}
+
+function Remove-PojiaLock([string]$LockFile) {
+    if ($LockFile -and (Test-Path -LiteralPath $LockFile)) {
+        Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Get-TextSha256([string]$Text) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
+        return ([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '')
+    } finally { $sha.Dispose() }
 }
 
 # --- 解析 home / profile ---
@@ -259,8 +401,29 @@ Write-Ok "profile: $profileDir"
 function Edit-ProfilePackage([bool]$Install) {
     $pkg = Join-Path $profileDir 'package.json'
     if (-not (Test-Path $pkg)) { Write-Err "缺少 package.json: $pkg"; exit 1 }
-    $json = Get-Content -Raw -LiteralPath $pkg -Encoding utf8 | ConvertFrom-Json
+    $raw = Get-Utf8 $pkg
+    $json = $raw | ConvertFrom-Json
     if (-not $json.dsh -or -not $json.dsh.profile) { Write-Err "profile 结构异常（缺 dsh.profile）: $pkg"; exit 1 }
+
+    # 写入前给"不该动的部分"拍一张快照：这份 package.json 是用户 profile 的，
+    # 我们只被授权改 dependencies.<plugin> 与 dsh.profile.bundles 两处。
+    # 其余顶层键（devDependencies / pnpm / 其它 dsh 字段）必须原样活下来 ——
+    # 整文件重新序列化最容易在这类地方悄悄丢东西，所以写完要逐个比回来。
+    # 注意 @($null) 的长度是 1 不是 0：空对象取 Properties.Name 会返回 $null，
+    # 不过滤就会把"没有依赖"误判成"丢了一个依赖"。
+    $keysBefore = @($json.PSObject.Properties.Name | Where-Object { $_ })
+    $snapshot = @{}
+    foreach ($k in $keysBefore) {
+        if ($k -eq 'dependencies') { continue }
+        if ($k -eq 'dsh') {
+            $dshCopy = $json.dsh | ConvertTo-Json -Depth 12 -Compress
+            $snapshot['dsh'] = $dshCopy
+            continue
+        }
+        $snapshot[$k] = ($json.$k | ConvertTo-Json -Depth 12 -Compress)
+    }
+    $bundlesBefore = @($json.dsh.profile.bundles)
+    $depsBefore = if ($json.dependencies) { @($json.dependencies.PSObject.Properties.Name | Where-Object { $_ }) } else { @() }
 
     if ($Install) {
         if (-not $json.dependencies) { $json.dependencies = [ordered]@{} }
@@ -276,6 +439,66 @@ function Edit-ProfilePackage([bool]$Install) {
     # 保留顺序：deps 用 OrderedDictionary 序列化
     $out = $json | ConvertTo-Json -Depth 12
     Set-Utf8 $pkg ($out + "`n")
+
+    # --- 写后校验：结构没被改坏，且只动了该动的两处 ---
+    $check = $null
+    try { $check = (Get-Utf8 $pkg) | ConvertFrom-Json } catch {
+        Write-Err "package.json 写入后无法解析，已从备份还原：$pkg"
+        $bak = $pkg + '.pojia.bak'
+        if (Test-Path -LiteralPath $bak) { Copy-Item -LiteralPath $bak -Destination $pkg -Force }
+        Undo-WrittenFiles
+        exit 1
+    }
+    $lost = @()
+    foreach ($k in $keysBefore) {
+        if ($k -eq 'dependencies' -or $k -eq 'dsh') { continue }
+        if (-not ($check.PSObject.Properties.Name -contains $k)) { $lost += $k; continue }
+        $now = ($check.$k | ConvertTo-Json -Depth 12 -Compress)
+        if ($now -cne $snapshot[$k]) { $lost += $k }
+    }
+    if ($lost.Count -gt 0) {
+        Write-Err ("package.json 其它字段被改动了（" + ($lost -join ', ') + "），已从备份还原")
+        $bak = $pkg + '.pojia.bak'
+        if (Test-Path -LiteralPath $bak) { Copy-Item -LiteralPath $bak -Destination $pkg -Force }
+        Undo-WrittenFiles
+        exit 1
+    }
+    # dsh 段除 profile.bundles 外也得原样：比的时候先把 bundles 归一化回原值
+    $bundlesAfter = @($check.dsh.profile.bundles)
+    $depsAfter = if ($check.dependencies) { @($check.dependencies.PSObject.Properties.Name | Where-Object { $_ }) } else { @() }
+    if ($Install) {
+        if (-not ($bundlesAfter -contains $pluginName)) {
+            Write-Err "package.json 写入后 bundles 里没有 $pluginName，已从备份还原"
+            $bak = $pkg + '.pojia.bak'
+            if (Test-Path -LiteralPath $bak) { Copy-Item -LiteralPath $bak -Destination $pkg -Force }
+            Undo-WrittenFiles
+            exit 1
+        }
+        if (-not ($depsAfter -contains $pluginName)) {
+            Write-Err "package.json 写入后 dependencies 里没有 $pluginName，已从备份还原"
+            $bak = $pkg + '.pojia.bak'
+            if (Test-Path -LiteralPath $bak) { Copy-Item -LiteralPath $bak -Destination $pkg -Force }
+            Undo-WrittenFiles
+            exit 1
+        }
+    } else {
+        if ($bundlesAfter -contains $pluginName) {
+            Write-Err "package.json 卸载后 bundles 里仍残留 $pluginName，已从备份还原"
+            $bak = $pkg + '.pojia.bak'
+            if (Test-Path -LiteralPath $bak) { Copy-Item -LiteralPath $bak -Destination $pkg -Force }
+            Undo-WrittenFiles
+            exit 1
+        }
+    }
+    # 其它依赖一个都不能少（这是最容易在重新序列化时丢的东西）
+    $lostDeps = @($depsBefore | Where-Object { $_ -and $_ -ne $pluginName -and -not ($depsAfter -contains $_) })
+    if ($lostDeps.Count -gt 0) {
+        Write-Err ("package.json 里有依赖丢失（" + ($lostDeps -join ', ') + "），已从备份还原")
+        $bak = $pkg + '.pojia.bak'
+        if (Test-Path -LiteralPath $bak) { Copy-Item -LiteralPath $bak -Destination $pkg -Force }
+        Undo-WrittenFiles
+        exit 1
+    }
     Write-Ok "package.json 已更新（$pluginName）"
 }
 
@@ -304,8 +527,34 @@ function Edit-ProfilePatch([bool]$Install) {
     $patch = Join-Path $profileDir 'cordis.patch.yml'
     if (-not (Test-Path $patch)) { Write-Warn "cordis.patch.yml 不存在，跳过 patch 注册"; return }
     $text = Get-Utf8 $patch
+    # 块外字节指纹：这份 patch 里还有模型、MCP、主题、预设覆盖等几十项配置，
+    # 我们只被授权写自己那对标记之间的内容。摘掉块之后剩下的文本必须逐字节不变，
+    # 否则就是动了别人的配置 —— 直接拒绝写入并还原。
+    $outsideBefore = Get-OutsideFingerprint $text
     # 先移除旧块（幂等）
     $text = Remove-ManagedBlock $text
+    # 卸载时：备份还在、且用户装完之后没动过这份 patch，就直接用备份逐字还原。
+    # 只摘块会把当初为了对齐行首补的那个换行留在文件末尾，逐字还原才干净。
+    if (-not $Install) {
+        $bakFile = $patch + '.pojia.bak'
+        if (Test-Path -LiteralPath $bakFile) {
+            $bakRaw = Get-Utf8 $bakFile
+            if ((Get-OutsideFingerprint $bakRaw) -eq $outsideBefore) {
+                $text = Remove-ManagedBlock $bakRaw
+            }
+        }
+    }
+    # 块外已有顶层 `- id: dsh-pojia`：用户手写的，或早期版本留下的无标记条目。
+    # 这时再追加一块就是两条同 id 条目 —— cordis 对同 id 是按键整体替换，
+    # 两条谁盖谁取决于顺序，行为不可预期。宁可不写，也不制造重复。
+    if ($Install) {
+        $dupe = @($text -split "`r?`n" | Where-Object { $_ -match '^- id:\s*[''"]?dsh-pojia[''"]?\s*(#.*)?$' })
+        if ($dupe.Count -gt 0) {
+            Write-Warn "cordis.patch.yml 里已有一条顶层 dsh-pojia 条目（不是本工具写的），本次不重复追加"
+            Write-Warn "  它已经在生效；想让本工具接管，删掉那条再重跑安装"
+            return
+        }
+    }
     if ($Install) {
         $block = ""
         if (-not $text.EndsWith("`n")) { $block += "`n" }
@@ -316,14 +565,38 @@ function Edit-ProfilePatch([bool]$Install) {
                   "`n$END`n"
         $text += $block
     }
+    $outsideAfterWrite = Get-OutsideFingerprint $text
+    if ($outsideAfterWrite -ne $outsideBefore) {
+        Write-Err "cordis.patch.yml 块外内容会被改动，已放弃写入（原文件未动）"
+        Undo-WrittenFiles
+        exit 1
+    }
     Set-Utf8 $patch $text
+    # 落盘后再验一次：磁盘上的块外内容必须与写入前一致
+    $outsideAfterDisk = Get-OutsideFingerprint (Get-Utf8 $patch)
+    if ($outsideAfterDisk -ne $outsideBefore) {
+        Write-Err "cordis.patch.yml 落盘后块外内容不一致，已从备份还原"
+        $bak = $patch + '.pojia.bak'
+        if (Test-Path -LiteralPath $bak) { Copy-Item -LiteralPath $bak -Destination $patch -Force }
+        Undo-WrittenFiles
+        exit 1
+    }
     Write-Ok "cordis.patch.yml 已更新"
 }
 
 if ($Uninstall) {
     Write-Step "卸载 $pluginName"
-    Edit-ProfilePackage $false
-    Edit-ProfilePatch $false
+    $lockFile = Get-PojiaLock $DshHome
+    try {
+        Edit-ProfilePackage $false
+        Edit-ProfilePatch $false
+    } catch {
+        Write-Err ("写入 profile 失败：" + $_.Exception.Message)
+        Undo-WrittenFiles
+        exit 1
+    } finally {
+        Remove-PojiaLock $lockFile
+    }
     # 清掉 fallback 建的 node_modules 链接 / 副本（只删这一项，不碰别的依赖）
     $linkPath = Join-Path $profileDir "node_modules\$pluginName"
     if (Test-Path -LiteralPath $linkPath) {
@@ -352,6 +625,17 @@ if (-not (Test-Path -LiteralPath (Join-Path $srcDir 'package.json'))) {
     Write-Err "当前目录不像插件包（缺 package.json）：$srcDir"
     exit 1
 }
+# 提前确认两个目录都写得进去：插件目录放代码，profile 目录放注册。
+# 装在 Program Files、只读盘、或企业策略锁目录时，这里就给出人话，
+# 而不是让后面的 Copy-Item 抛一屏红色堆栈。
+foreach ($dir in @($pluginsDir, $profileDir)) {
+    if (-not (Test-DirWritable $dir)) {
+        Write-Err "没有写权限：$dir"
+        Write-Err "  用管理员身份重跑，或把 DSH home 换到可写位置（-DshHome）。"
+        exit 1
+    }
+}
+
 Write-Step "复制插件到 $targetDir"
 if (-not (Test-Path -LiteralPath $pluginsDir)) { New-Item -ItemType Directory -Path $pluginsDir -Force | Out-Null }
 if (Test-Path -LiteralPath $targetDir) { Remove-Item -LiteralPath $targetDir -Recurse -Force }
@@ -365,8 +649,17 @@ Remove-Item -Path (Join-Path $targetDir '*.tgz') -Force -ErrorAction SilentlyCon
 Remove-Item -Path (Join-Path $targetDir 'dsh-pojia-*-installer') -Recurse -Force -ErrorAction SilentlyContinue
 Write-Ok "插件已复制"
 
-Edit-ProfilePackage $true
-Edit-ProfilePatch $true
+$lockFile = Get-PojiaLock $DshHome
+try {
+    Edit-ProfilePackage $true
+    Edit-ProfilePatch $true
+} catch {
+    Write-Err ("写入 profile 失败：" + $_.Exception.Message)
+    Undo-WrittenFiles
+    exit 1
+} finally {
+    Remove-PojiaLock $lockFile
+}
 
 # --- 依赖检查：Node.js / pnpm（缺了会问你要不要自动装）---
 $nodeReady = Ensure-Node

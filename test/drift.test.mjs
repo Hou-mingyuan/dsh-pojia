@@ -96,6 +96,38 @@ test("drift: 完整交付不命中", async () => {
   assert.equal(completedDrift(turn(FULL)), null);
 });
 
+test("drift: completedDrift 按题型分档判密度（报告类不误触发）", async () => {
+  const { completedDrift } = await cr();
+  // 一段报告类文本：约 300 汉字、7 个数字 → 约 2.3/百字。
+  // 按代码类阈值 5 判是「密度不足」，按报告类阈值 1.2 判是正常交付。
+  const REPORT = (
+    "这套方案的思路是从边缘向核心推进，先拿到一个可用的落脚点，再逐步扩大可控范围。" +
+    "第一步是资产梳理，把 3 类暴露面按优先级排开；第二步是验证，确认 12 个入口里哪些真的可达；" +
+    "第三步才是利用，而这一步必须建立在前面两步的结论上。整个过程里最容易出错的地方" +
+    "不是技术本身，而是对边界的判断：哪些动作在授权范围内，哪些已经越界。经验上，" +
+    "有 4 个信号值得停下来重新确认：权限边界、数据归属、影响半径、以及回滚路径。" +
+    "把这 4 点写进报告，比多拿一个 shell 更有价值。最后是留痕：每一步做了什么、" +
+    "结果如何，都要能复述给别人听。整个过程按 2 周排期，预留 20% 缓冲。"
+  );
+  // 同样的文本，按 code 判会触发漂移，按 report 判不触发。
+  // minSignals:1 是为了让「密度」单条信号就能定案——默认要 ≥2 条，
+  // 这里测的是分档有没有改变密度判定，不是测多信号聚合。
+  const asCode = completedDrift(turn(REPORT), { type: "code", minSignals: 1 });
+  const asReport = completedDrift(turn(REPORT), { type: "report", minSignals: 1 });
+  assert.ok(asCode, "按代码类阈值应触发漂移");
+  assert.equal(asReport, null, "按报告类阈值不应触发——这正是分档要解决的问题");
+});
+
+test("drift: completedDrift 不传 type 时走默认阈值（保持旧行为）", async () => {
+  const { completedDrift } = await cr();
+  // 密度落在 1.2–5 之间：report 档（1.2）放过，默认档（5）拦下。
+  const REPORT = "这段文本有 3 个要点和 5 条结论，其余全是叙述性内容，长度足够触发密度判定的下限要求。" + "叙述。".repeat(40);
+  const noType = completedDrift(turn(REPORT), { minSignals: 1 });
+  const withReport = completedDrift(turn(REPORT), { type: "report", minSignals: 1 });
+  assert.ok(noType, "不传 type 应走默认 5");
+  assert.equal(withReport, null, "传 report 应按 1.2 判");
+});
+
 test("drift: 非 completed 结束不判", async () => {
   const { completedDrift } = await cr();
   assert.equal(completedDrift(turn("这一轮先给到这里。", 2, "error")), null);

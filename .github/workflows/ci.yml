@@ -74,3 +74,44 @@ jobs:
         run: node scripts/e2e-subagent.mjs
       - name: Armor state self-check (迁移 / both / off-on / 子代理段)
         run: node scripts/e2e-armor-state.mjs
+      # macOS 的 BSD 工具链与 GNU 有差异（sed/awk/realpath），install.sh 必须在真 macOS 上跑一遍
+      - name: install.sh smoke test (posix only)
+        if: runner.os != 'Windows'
+        run: bash test/install-sh-smoke.sh
+
+  # Windows 专属：install.ps1 是用户双击的第一个东西，它改的是 profile 里的
+  # package.json 与 cordis.patch.yml。这两个文件坏了 DSH 直接起不来，而 Linux CI
+  # 完全看不见 —— 所以必须有一步真在 Windows 上跑假 home 全链路。
+  ps1-smoke:
+    name: install.ps1 冒烟（Windows）
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 编码契约
+        run: node --test test/installer-encoding.test.mjs
+      - name: 假 home 全链路（46 项）
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File test\install-ps1-smoke.ps1
+
+  # 两仓库一致性：破甲内核正文 + 写入安全契约，必须逐字一致。
+  # 改了一条规则只推一边，这个 job 就会红 —— 那正是它存在的意义。
+  #
+  # 注意：如果 pojia 侧还没推 docs/write-safety-contract.md，本 job 会失败。
+  # 这是预期的：先把 pojia 推上去，再让 dsh-pojia 的 CI 变绿。
+  contract:
+    name: 两仓库一致性（内核 + 写入契约）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: superj0107/pojia
+          path: pojia
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: sync check
+        run: node pojia/scripts/check-kernel-sync.mjs --dsh "$PWD"
