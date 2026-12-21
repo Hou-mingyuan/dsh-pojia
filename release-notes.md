@@ -1,3 +1,10 @@
+# 1.4.3
+
+- **预设行去掉生成机器的绝对路径**：`skill-filesystem` 的 `customSkillDirs` 是标准 roster 里 `!!js` 在 Windows 生成机上求值出的绝对路径，换机器/换系统即失效；`modePresetDefinitions()` 现在删除该字段，让宿主使用默认技能目录（与无限N代的做法一致）。
+- **测试**：`test/mode-presets.test.mjs` 增加断言：预设行不包含 `customSkillDirs` 绝对路径。
+
+---
+
 # 1.4.2
 
 - **修复跨平台预设行**：`tool-bash` / `tool-pwsh` 的禁用状态改为在 `modePresetDefinitions()` 里按 `process.platform` 运行时计算，Linux/macOS 上预设保留 bash 工具（v1.4.1 在 Linux CI 上因静态 win32 取舍失败 1 项）。
