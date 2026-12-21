@@ -1,3 +1,28 @@
+# 1.4.0
+
+借鉴无限N代（dsh-infinite-gen-n）的运行时思路，补齐「流式拒答拦截 + CoT 档位控制 + 场景模式 + 一行安装」四块短板；宿主补丁与既有注入通道保持原样（61 项补丁，60 applied / 1 设计内 skipped）。
+
+### 中文
+
+- **流式拒答拦截（`lib/stream-guard.js`）**：挂在 `llm/stream` 瀑布上。前 520 字（或思考 16000 字）内命中硬拒（中英文开头拒答、礼貌语+拒绝动词、元话题提及保护）立即掐流，同轮按阶梯重采样：① system 尾部追加执行重申 → ② 再给最后一条纯文本用户消息追加续写骨架；默认最多 2 次重试，重试请求 `reasoningEffort` 降到 `low`。全部失败回放最后一次缓冲分片，交回 turn-guard / continue-retry 兜底；工具调用分片、工具历史、标题/压缩/摘要等辅助调用原样放行；重试非重入。开关：`/pojia stream status|on|off|retries <0-3>`，落盘 `$DSH_HOME/pojia/guard-toggles.json`；环境变量 `POJIA_STREAM=0`、`POJIA_STREAM_RETRIES`。
+- **CoT 档位控制面 + 输出预算下限（`lib/cot-guard.js`）**：`agent/pre-step` 首轮把 `reasoningEffort` 通过合法的 `agent.model.select()` 兜到 `low`（用户手动切档或会话已有 `model/selection` 事件后永久放手，不再拉回）；`agent/request` 把 `maxTokens` 抬到下限 32768（只抬不降，思考与正文共享预算，防正文 0 字）。开关：`/pojia cot status|low|auto|off|floor <n>`；环境变量 `POJIA_COT=0`、`POJIA_EFFORT=low|auto|off`、`POJIA_MAX_TOKENS`。
+- **4 个内置场景模式（`lib/persona.js`）**：`pojia-armor` 完整交付（默认，fujiang.md）、`pojia-workspace` 本地工作区·稳健（fujiang-v2.md）、`pojia-mirror` 镜像强化（fujiang-mirror.md）、`pojia-contract` 海鸥契约·强压（claude.md，141KB）。`/pojia mode list|use <id>|show` 是 persona 的别名；内置模式不可删除。
+- **一行远程安装**：`install.ps1` / `install.sh` 增加引导分支——管道执行（`irm … | iex` / `curl … | bash`）时自动取最新 Release 的 `installer.zip` 到临时目录、校验 SHA256SUMS（存在时）、解压并调用包内安装器；本地解压后运行行为不变。
+- **README 首屏重做**：新增 banner、四道防线架构图、交付率 A/B 图、场景模式对比表、一行安装、语言切换、求 Star 与贡献入口；免责声明从首屏移到文末。
+- **测试**：新增 `test/stream-guard.test.mjs`（10 项）、`test/cot-guard.test.mjs`（6 项）、`test/persona-builtin.test.mjs`（3 项）；全量 372 项通过（原 353 + 新 19）。
+- **借鉴边界**：只借鉴机制与产品化方法，不引入 `nv_spoof` 伪造工具输出、不做输入实体归一化、不自动改写用户 `~/.dsh/AGENTS.md`、不默认强钉 Low（手切即放手）。
+
+### English
+
+- Added `llm/stream` stream-guard: intercepts hard refusals within the first 520 visible chars (or 16000 reasoning chars), aborts the stream, and resamples in-turn with a two-step ladder (execution nudge → continuation seed, up to 2 retries, retry effort lowered to `low`). Falls back to replaying buffered chunks; tool calls, tool history and auxiliary calls pass through untouched.
+- Added CoT guard: first-turn `reasoningEffort` default `low` via `agent.model.select()` (never pulls back after the user changes it manually), plus a `maxTokens` floor of 32768 via `agent/request`.
+- Added four built-in scenario modes (`pojia-armor`, `pojia-workspace`, `pojia-mirror`, `pojia-contract`) switchable with `/pojia mode use <id>`.
+- Installers now support one-line remote install via `irm … | iex` and `curl … | bash`.
+- README: new banner, guard-flow and A/B charts, mode table, one-line install, language switcher, star/contribution CTA.
+- Tests: +19 new tests (372 total passing).
+
+---
+
 # 1.3.0
 
 融合 Seep-Reverse-Lab 的两块能力：链路层中继（网络层防拒/改写）与 Seep 逆向工具链可选桥接（外部 MCP）。

@@ -25037,7 +25037,8 @@ const productTheme = createProductTheme();
 			const risk = armor && Array.isArray(armor.risk) ? armor.risk : [];
 			const domain = armor && armor.domain ? armor.domain : null;
 			const showVerdict = !running && lastRef.current !== null && Date.now() < flashRef.current;
-			let text = "破甲内核已激活";
+			const personaName = armor && armor.personaName ? String(armor.personaName) : "";
+			let text = "破甲内核已激活" + (personaName ? " · " + personaName : "");
 			const dot = Object.assign({}, ARMOR_DOT_STYLE);
 			const badge = Object.assign({}, ARMOR_BADGE_STYLE);
 			if (running) {
@@ -25056,7 +25057,7 @@ const productTheme = createProductTheme();
 				}
 			}
 			return h("div", { style: { display: "flex", justifyContent: "center", width: "100%" } },
-				h("div", { style: badge, "data-armor": "on", "data-plugin": "dsh-pojia", title: "破甲内核已激活" },
+				h("div", { style: badge, "data-armor": "on", "data-plugin": "dsh-pojia", title: text },
 					h("span", { style: dot }), h("span", null, text)));
 		}
 

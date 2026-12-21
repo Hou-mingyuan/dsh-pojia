@@ -25,7 +25,36 @@
 set -euo pipefail
 
 plugin_name="dsh-pojia"
-src_dir="$(cd "$(dirname "$0")" && pwd -P)"
+src_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd -P || true)"
+
+# ── 远程一键安装引导 ──────────────────────────────────────────────────────────
+# 用法（无需先下载解压）：
+#   curl -fsSL https://raw.githubusercontent.com/superj0107/dsh-pojia/main/install.sh | bash
+# 管道执行时没有本地脚本目录，这里先取最新 Release 的 installer.zip 到临时目录，
+# 再 exec 包内真正的 install.sh。本地解压后运行（同目录有 package.json）不进入本分支。
+if [ ! -f "$src_dir/package.json" ]; then
+  repo="superj0107/dsh-pojia"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/dsh-pojia-remote.XXXXXX")"
+  echo "==> dsh-pojia 远程安装：获取最新 Release ..."
+  meta="$(curl -fsSL -H 'User-Agent: dsh-pojia-installer' -H 'Accept: application/vnd.github+json' \
+    "https://api.github.com/repos/$repo/releases/latest")" || { echo "[X] 获取 Release 失败"; exit 1; }
+  url="$(printf '%s' "$meta" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*installer\.zip"' \
+    | head -n1 | sed -E 's/.*"(https[^"]+)"/\1/')"
+  if [ -z "$url" ]; then echo "[X] 最新 Release 里没有 installer.zip"; exit 1; fi
+  zip="$tmp/$(basename "$url")"
+  echo "    下载 $(basename "$url") ..."
+  curl -fsSL -o "$zip" "$url" || { echo "[X] 下载失败"; exit 1; }
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$zip" -d "$tmp"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -m zipfile -e "$zip" "$tmp"
+  else
+    echo "[X] 需要 unzip 或 python3 解压 installer.zip"; exit 1
+  fi
+  inner="$(find "$tmp" -type f -name install.sh | head -n1)"
+  if [ -z "$inner" ]; then echo "[X] 解压后未找到 install.sh"; exit 1; fi
+  exec bash "$inner" "$@"
+fi
 
 profile_name="desktop"
 profile_set=0
