@@ -30,6 +30,51 @@ $ErrorActionPreference = 'Stop'
 $pluginName = 'dsh-pojia'
 $srcDir = $PSScriptRoot
 
+# ── 远程一键安装引导 ──────────────────────────────────────────────────────────
+# 用法（无需先下载解压）：
+#   irm https://raw.githubusercontent.com/superj0107/dsh-pojia/main/install.ps1 | iex
+# 管道执行时没有本地脚本目录，这里先取最新 Release 的 installer.zip 到临时目录，
+# 再调用包内真正的 install.ps1。本地解压后运行（$PSScriptRoot 有 package.json）不进入本分支。
+if (-not $srcDir -or -not (Test-Path -LiteralPath (Join-Path $srcDir 'package.json'))) {
+    $repo = 'superj0107/dsh-pojia'
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('dsh-pojia-remote-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    try {
+        New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+        Write-Host "==> dsh-pojia 远程安装：获取最新 Release ..." -ForegroundColor Cyan
+        $headers = @{ 'User-Agent' = 'dsh-pojia-installer'; 'Accept' = 'application/vnd.github+json' }
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $headers -TimeoutSec 30
+        $asset = @($rel.assets) | Where-Object { $_.name -like 'dsh-pojia-*-installer.zip' } | Select-Object -First 1
+        if (-not $asset) { throw "latest release ($($rel.tag_name)) 里没有 dsh-pojia-*-installer.zip" }
+        $zip = Join-Path $tmp $asset.name
+        Write-Host "    下载 $($asset.name) ..." -ForegroundColor DarkGray
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 300
+        $shaAsset = @($rel.assets) | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
+        if ($shaAsset) {
+            try {
+                $sums = (Invoke-WebRequest -Uri $shaAsset.browser_download_url -UseBasicParsing -TimeoutSec 30).Content
+                $line = @($sums -split "`n") | Where-Object { $_ -match [regex]::Escape($asset.name) } | Select-Object -First 1
+                if ($line) {
+                    $want = ($line.Trim() -split '\s+')[0].ToLower()
+                    $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+                    if ($want -ne $got) { throw "SHA256 校验失败：期望 $want，实际 $got" }
+                    Write-Host "    SHA256 校验通过" -ForegroundColor Green
+                }
+            } catch { Write-Host "    [!] SHA256 校验跳过：$($_.Exception.Message)" -ForegroundColor Yellow }
+        }
+        Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+        $inner = Get-ChildItem -LiteralPath $tmp -Recurse -Filter 'install.ps1' -File | Select-Object -First 1
+        if (-not $inner) { throw "解压后未找到 install.ps1" }
+        $forward = @{ Profile = $Profile; Yes = $Yes; NoDeps = $NoDeps; SkipPnpmInstall = $SkipPnpmInstall; Uninstall = $Uninstall }
+        if ($DshHome) { $forward.DshHome = $DshHome }
+        & $inner.FullName @forward
+        return
+    } catch {
+        Write-Host ("[X] 远程安装失败：" + $_.Exception.Message) -ForegroundColor Red
+        Write-Host "    可手动下载 Release 里的 installer.zip 解压后双击安装。" -ForegroundColor Yellow
+        return
+    }
+}
+
 function Write-Step { param([string]$Msg) Write-Host "`n==> $Msg" -ForegroundColor Cyan }
 function Write-Ok   { param([string]$Msg) Write-Host "    [OK] $Msg" -ForegroundColor Green }
 function Write-Warn { param([string]$Msg) Write-Host "    [!] $Msg" -ForegroundColor Yellow }
@@ -787,4 +832,3 @@ if ($depsOk -and $nodeReady) {
     Write-Host "  只想先装插件的话，下次可以直接用 -SkipPnpmInstall（脚本会手动链接插件）。" -ForegroundColor Yellow
     exit 2
 }
-

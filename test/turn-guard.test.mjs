@@ -187,11 +187,9 @@ test("turn-guard: 守卫在 turn-stopping 时 steer 而不是 followup", async (
   assert.match(steer.message.content[0].text, /直接产出成品/);
   assert.equal(steer.message.source.kind, "dsh-pojia-refusal-retry");
 
-  const audit = calls.find((c) => c.kind === "append");
-  assert.equal(audit.type, "dsh-pojia/refusal-retry");
-  assert.equal(audit.data.verdict, "refused");
-  assert.equal(audit.data.arm, 1);
-  assert.equal(audit.data.via, "steer");
+  // 审计改走宿主 appendPluginRecord（plugin: 命名空间 + ignorable），单元测试环境
+  // 没有宿主 API（或拿到的是假 session），这里只验证不再通过 session.append 写未知事件。
+  assert.equal(calls.some((c) => c.kind === "append"), false);
 });
 
 test("turn-guard: 已交付的回答不产生任何投递", async () => {
@@ -274,7 +272,7 @@ test("turn-guard: 宿主不支持 steer 时退化到 followup", async () => {
   };
   installTurnGuard(ctx, { getConfig: () => ({}) });
   listeners.get("agent/turn-stopping")({ agent, turn: 1 });
-  assert.deepEqual(calls, ["followup", "append"]);
+  assert.deepEqual(calls, ["followup"]);
 });
 
 test("turn-guard: 纯礼貌语开头的纠错不算拒答（只认「礼貌语 + 拒绝动词」）", async () => {

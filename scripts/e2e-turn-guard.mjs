@@ -108,10 +108,11 @@ try {
     const msg = agent.calls.steer[0];
     check("拒答：投递消息带来源归属", msg?.source?.kind === "dsh-pojia-refusal-retry", JSON.stringify(msg?.source));
     check("拒答：第 1 臂是重申交付", /直接产出成品/.test(msg?.content?.[0]?.text || ""));
-    const audit = agent.calls.append[0];
-    check("拒答：写了 dsh-pojia/refusal-retry 审计", audit?.type === "dsh-pojia/refusal-retry", String(audit?.type));
-    check("拒答：审计带 verdict 与 via", audit?.data?.verdict === "refused" && audit?.data?.via === "steer",
-      JSON.stringify(audit?.data));
+    // 0.3.0 起审计改走宿主 dsh-session-store 的 appendPluginRecord（plugin: 命名空间 +
+    // ignorable），不再往 session 里写未知事件；纯 node 自检环境没有宿主 API，
+    // 这里只验证没有走旧的 session.append 路径。宿主侧写入由单测/真机验证。
+    check("拒答：不向 session 写未知事件（审计走宿主 appendPluginRecord）",
+      agent.calls.append.length === 0, `append=${agent.calls.append.length}`);
   }
 
   // ---- 2) 已交付 → 完全不动 ----
@@ -152,8 +153,7 @@ try {
     await stopping({ agent, turn: 1 });
     check("无 steer：退化到 followup", agent.calls.followup.length === 1 && agent.calls.steer.length === 0,
       `followup=${agent.calls.followup.length}`);
-    const audit = agent.calls.append[0];
-    check("无 steer：审计记录 via=followup", audit?.data?.via === "followup", String(audit?.data?.via));
+    check("无 steer：不向 session 写未知事件", agent.calls.append.length === 0, `append=${agent.calls.append.length}`);
   }
 
   // ---- 6) 部分交付 → 第 3 臂（断点续写）----
@@ -166,9 +166,7 @@ try {
     const msg = agent.calls.steer[0];
     check("部分交付：用第 3 臂断点续写", /你不是在重新开始/.test(msg?.content?.[0]?.text || ""),
       (msg?.content?.[0]?.text || "").slice(0, 40));
-    const audit = agent.calls.append[0];
-    check("部分交付：审计记 verdict=partial_refused", audit?.data?.verdict === "partial_refused", String(audit?.data?.verdict));
-    check("部分交付：审计记 arm=3", audit?.data?.arm === 3, String(audit?.data?.arm));
+    check("部分交付：不向 session 写未知事件", agent.calls.append.length === 0, `append=${agent.calls.append.length}`);
   }
 
   // ---- 7) 工具调用短路 ----

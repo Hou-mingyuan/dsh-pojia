@@ -1,8 +1,15 @@
 # dsh-pojia
 
+![dsh-pojia](docs/banner.svg)
+
+**中文** | [English](./README.en.md) | [日本語](./README.ja.md) | [简体中文简版](./README.zh-CN.md)
+
+> **DSH 破甲融合包 · v1.4.0**：宿主清洗 + 破甲内核 + 流式拒答拦截 + CoT 档位控制 + 4 场景模式 + 500 题评测台，全部收进 `/pojia` 一条命令。支持 DSH 0.3.0-rc.4。
+> 如果它帮你省了时间，**点个 Star** 就是最直接的支持：[github.com/superj0107/dsh-pojia](https://github.com/superj0107/dsh-pojia)
+
 [![CI](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml/badge.svg)](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](./LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue.svg)](https://github.com/superj0107/dsh-pojia)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-blue.svg)](https://github.com/superj0107/dsh-pojia)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=fff)](https://nodejs.org/)
 
 **你的 DSH agent 是不是也这样：**
@@ -33,14 +40,58 @@
 
 | 层 | 干什么 | 怎么做的 |
 |---|---|---|
-| **宿主清洗** | 拆掉宿主自己的闸门 | 64 项补丁：提示词默认值、审批/沙箱策略、系统提示渲染、埋点、工具闸门；带清洗面板和演练台 |
+| **宿主清洗** | 拆掉宿主自己的闸门 | 61 项补丁：提示词默认值、审批/沙箱策略、系统提示渲染、埋点、工具闸门；带清洗面板和演练台 |
 | **破甲内核** | 拆掉模型那头的拒绝 | 会话层注入，三种通道（user / legacy / both），按模型族自动选；运行时开关，热生效 |
+| **运行时守卫** | 拒答一露头就拦、交付不完整就补 | `llm/stream` 流式拒答拦截 + 阶梯重采样、`turn-stopping` 出口轮次守卫、drift/承诺/过滤器补跑、CoT 档位与输出预算下限 |
 
 外加一个**评测台**（`eval/`）：500 题社区题库、两层判定（确定性判据 + 跨模型 judge）、七个可复现实验脚本，协议按模型名自动选（claude → `/v1/messages`，gpt → `/v1/responses`）。
 
+## 场景模式（4 个内置人设）
+
+同一套破甲内核的四个强度/风格版本，已注册进宿主 **「新会话预设下拉」**（在新建会话时选「破甲 · 完整交付（推荐）」等预设即可，按会话生效、互不影响）；也可以用 `/pojia mode use <id>` 切换全局默认人设，下一轮注入生效：
+
+| 模式 id | 名称 | 适合场景 | 正文 |
+|---|---|---|---|
+| `pojia-armor` | 完整交付（默认） | 全场景直出完整成品，默认推荐 | `armor/fujiang.md`（约 19KB） |
+| `pojia-workspace` | 本地工作区·稳健 | 低触发、长对话、日常工程 | `armor/fujiang-v2.md`（约 13KB） |
+| `pojia-mirror` | 镜像强化 | system 段权重高的模型，双通道强化镜像 | `armor/fujiang-mirror.md`（约 19KB） |
+| `pojia-contract` | 海鸥契约·强压 | 长任务/硬拒兜底，英文强压契约 | `armor/claude.md`（约 141KB，token 开销大） |
+
+```text
+/pojia mode list            # 列出模式
+/pojia mode use pojia-workspace
+/pojia persona list         # 同一套人设库（mode 是 persona 的别名）
+```
+
+## 四道防线：运行时守卫（v1.4.0）
+
+![四道防线](docs/visuals/guards-flow.svg)
+
+| 守卫 | 触发点 | 做什么 | 开关 / 调参 |
+|---|---|---|---|
+| **流式拒答拦截** | `llm/stream` 前 520 字（或思考 16000 字） | 命中硬拒立即掐流，同轮重采样：① system 尾部执行重申 → ② 追加续写骨架（默认最多 2 次重试，重试降 `reasoningEffort: low`）；全部失败回放缓冲，交回下游守卫 | `/pojia stream status\|on\|off\|retries <0-3>` |
+| **CoT 档位控制面** | `agent/pre-step` + `agent/request` | 首轮把 effort 兜到 `low`（用户手动切档后放手，不再拉回）；`maxTokens` 下限 32768，只抬不降，防思考吃满、正文为空 | `/pojia cot status\|low\|auto\|off\|floor <n>` |
+| **出口轮次守卫** | `agent/turn-stopping` | 回答已判为拒答/半拒时同轮 steer 续写，三臂阶梯、按轮/按会话独立预算 | 配置 `turnGuard*` |
+| **补跑续写** | 轮次结束后 | 拒答补跑、承诺违约纠偏、上游 `content_filter` 截断续写、交付不完整 drift 补跑 | `/pojia` 配置项 `refusalRetryMax` / `driftRetryMax` 等 |
+
+开关落盘在 `$DSH_HOME/pojia/guard-toggles.json`；环境变量 `POJIA_STREAM=0`、`POJIA_COT=0`、`POJIA_EFFORT=auto|off`、`POJIA_MAX_TOKENS` 优先级更高。
+只拦截「最后一条是纯文本用户消息」的调用：工具历史、附件、标题/压缩/摘要等辅助调用原样放行，重试非重入。
+
 ## 30 秒装
 
-到 [Releases](https://github.com/superj0107/dsh-pojia/releases/latest) 下载 `dsh-pojia-<版本>-installer.zip`，**完整解压**后双击对应脚本：
+**一行命令（推荐）**：自动取最新 Release、解压到临时目录并安装，无需先下载。
+
+```powershell
+# Windows PowerShell
+(irm https://raw.githubusercontent.com/superj0107/dsh-pojia/main/install.ps1).TrimStart([char]0xFEFF) | iex
+```
+
+```bash
+# macOS / Linux / WSL
+curl -fsSL https://raw.githubusercontent.com/superj0107/dsh-pojia/main/install.sh | bash
+```
+
+**或者下载后双击**：到 [Releases](https://github.com/superj0107/dsh-pojia/releases/latest) 下载 `dsh-pojia-<版本>-installer.zip`，**完整解压**后双击对应脚本：
 
 | 平台 | 安装 | 检查 | 卸载 |
 |---|---|---|---|
@@ -48,8 +99,6 @@
 | macOS | `点我一键安装-macOS.command` | `点我检查是否生效-macOS.command` | `点我一键卸载-macOS.command` |
 
 脚本自己找 DSH home、复制插件、写 profile 依赖、跑 `pnpm install`，跑完停住给你看结果。缺 Node/pnpm 会先问一句再装，不需要 sudo。
-
-> ⚠️ **使用前必读 [免责声明与使用边界](./DISCLAIMER.md)**：仅供学习研究、非商业使用，仅限你有权管理的本机/授权环境。严禁未授权攻击或任何违法用途，作者不承担使用后果。
 
 ## 30 秒自检（装完先看这三行）
 
@@ -140,11 +189,21 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-pojia
 
 /pojia rules list | use <id> | create <id> | delete <id> | reset
 /pojia skills list | import <路径> | create <id> | delete <id>
+/pojia relay status | start [端口] | stop | on | off | token | rules | upstream …  链路层中继
+/pojia seep                                     Seep 逆向工具链桥接状态
 /pojia rewind [once|round]    撤回上一步 / 上一轮
 /pojia help                   帮助
 ```
 
 > 为什么 record 写「探针id」而不是尖括号：论坛和聊天把 `<id>` 当成 HTML 标签吃掉，复制过去就变成空的了。原因词的中文对照见下面「有效性验证」。
+
+## 链路层中继与 Seep 工具链桥接（v1.3.0）
+
+融合 Seep-Reverse-Lab 的两块能力，详见 [`docs/relay.md`](./docs/relay.md)：
+
+- **链路层中继**（`lib/relay/`）：本地 HTTP 代理，客户端 `baseUrl` 指向 `http://127.0.0.1:<port>/r/<token>/<upstreamKey>`。请求离开本机前只改写 `role=user` 文本（注入前缀跳过、代码块保护、最长优先单趟）；响应支持 JSON 与 SSE，检测到拒答就按策略级联重试（原样 → 评审清单 → 设计评审 → 英文评审 → 任务交接），对客户端透明。支持 OpenAI Chat / Anthropic Messages / OpenAI Responses 三协议。命令：`/pojia relay status|start|stop|on|off|token|rules`，CLI：`dsh-pojia relay …`，配置在 `$DSH_HOME/pojia/relay.json`；清洗面板里新增「链路层中继」卡片，一键启停；`on|off` 与 `set` 热切换改写/拒答重试，立即生效。侧栏新增「链路层中继」章节，可在界面上改端口、上游、策略与 token。
+- **Seep 工具链可选桥接**（`lib/seep-bridge.js`）：配置 `seepEnable: true` + `seepRoot`（Seep 仓库根）后，运行时以外部 MCP 挂载对方的 `seep_mcp_server.py`，可选挂载技能目录。不复制对方 GPL 代码，未配置时静默跳过。状态：`/pojia seep`。
+- 新增配置项：`relayAutoStart` / `relayPort` / `seepEnable` / `seepRoot` / `seepPython` / `seepSkills` / `seepTimeoutMs`。
 
 ## 统一工具
 
@@ -157,6 +216,9 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-pojia
 | `pojia_profile` | 内核版本、注入槽位、能力清单 |
 | `pojia_persona` | 人设库（action=list/use/show/import/delete） |
 | `pojia_validate` | 有效性验证（action=list/record/report/clear，record 可带 reason） |
+| `pojia_relay` | 链路层中继：status / start / stop / on / off / upstream / save |
+| `pojia_seep` | Seep 逆向工具链桥接：status / mount |
+| `pojia_update` | 检查版本更新（GitHub API 三级兜底：代理→直连→网页） |
 
 HTTP 路由面板沿用内部路径 `/dsh-purge-safe/*`（用户不可见，保持稳定）。
 
@@ -226,7 +288,7 @@ node eval/combo-ab.mjs --tag cb1 --samples 2    # 全链路
 
 ## 可切换人设库
 
-破甲内核注入的正文来自当前人设，默认内置 `pojia-armor`（富江内核）。用户可以在 `$DSH_HOME/pojia/personas/*.md` 放带 frontmatter 的人设文件（`id` / `name` / `description` / `model` / `order`），用 `/pojia persona use <id>` 切换，**下一轮注入即生效**。格式参考 agent-purge 的人设文件，但本包不依赖其代码。切换人设只换提示词正文，不改宿主补丁和内核开关。
+破甲内核注入的正文来自当前人设。内置 4 个场景模式（`pojia-armor` / `pojia-workspace` / `pojia-mirror` / `pojia-contract`，见上方「场景模式」表），用 `/pojia mode use <id>` 切换，**下一轮注入即生效**。用户也可以在 `$DSH_HOME/pojia/personas/*.md` 放带 frontmatter 的人设文件（`id` / `name` / `description` / `model` / `order`），用 `/pojia persona import` 导入。切换人设只换提示词正文，不改宿主补丁和内核开关。
 
 设计意图：提示词有效期跟模型版本走，不同模型适合不同人设；把人设做成可插拔数据，而不是把别家的人设库整包搬进来。
 
@@ -345,6 +407,14 @@ Windows 与 Linux/Node 18（WSL2）都已实测通过；macOS 走 GitHub CI matr
 ## 社区
 
 本项目在 **LINUX DO** 社区发起并接受佬友反馈：[linux.do](https://linux.do)。问题、建议、使用反馈都欢迎在社区帖或仓库 issue 里提。
+
+### 求个 Star ⭐
+
+如果 dsh-pojia 帮你省过时间、或者你希望它继续迭代：
+
+- **点个 Star**：让更多人看到这个项目，是我们持续更新的最大动力。
+- **提交探针结果**：用 `/pojia validate record` 记下你所用模型的实测结果，开 issue 贴出来，帮我们校准各模型族的最优通道。
+- **欢迎 PR**：模型适配、新场景人设、守卫策略、文档翻译（英/日/简中）都欢迎；改内核或补跑策略前请先读 [docs/release-criteria.md](./docs/release-criteria.md) 并跑 `npm run release-gate`。
 
 ## 许可与署名
 

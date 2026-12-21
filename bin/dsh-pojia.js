@@ -149,6 +149,11 @@ async function runDoctorJson() {
 }
 
 async function main() {
+  if (args[0] === "relay") {
+    const { relayCli } = await import("../lib/relay/index.js");
+    console.log(await relayCli(args.slice(1)));
+    return;
+  }
   const asJson = args.includes("--json");
   const mode = args.find((a) => ["--apply", "--revert", "--uninstall", "--status", "--doctor", "--metrics", "--edit", "--help"].includes(a));
 
@@ -162,6 +167,7 @@ async function main() {
   dsh-pojia --revert     回滚还原
   dsh-pojia --uninstall  卸载插件（已应用则先还原）
   dsh-pojia --edit       编辑注入文件 prompt-inject.md
+  dsh-pojia relay <cmd>  链路层中继：status | serve [--port N] | token | add-upstream <key> <baseUrl> | rules
   dsh-pojia --help       帮助`);
     return;
   }
