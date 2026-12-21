@@ -12,7 +12,10 @@ test("mode-presets: 四个预设定义齐全、插件行来自标准 roster", ()
     assert.ok(Array.isArray(d.plugins) && d.plugins.length > 15);
     assert.ok(d.plugins.some((r) => r.id === "persona" && r.name === "@deepseek-ai/dsh-persona"));
     assert.equal(JSON.stringify(d.plugins).includes("__jsExpr"), false);
-    assert.equal(d.plugins.some((r) => r.id === "tool-bash" && r.disabled === true), process.platform === "win32");
+    const bash = d.plugins.find((r) => r.id === "tool-bash");
+    const pwsh = d.plugins.find((r) => r.id === "tool-pwsh");
+    assert.equal(bash.disabled, process.platform === "win32");
+    assert.equal(pwsh.disabled, process.platform !== "win32");
   }
 });
 

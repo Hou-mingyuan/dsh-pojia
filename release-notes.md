@@ -1,3 +1,10 @@
+# 1.4.2
+
+- **修复跨平台预设行**：`tool-bash` / `tool-pwsh` 的禁用状态改为在 `modePresetDefinitions()` 里按 `process.platform` 运行时计算，Linux/macOS 上预设保留 bash 工具（v1.4.1 在 Linux CI 上因静态 win32 取舍失败 1 项）。
+- **测试**：`test/mode-presets.test.mjs` 改为按当前平台断言两条工具行；全量 41 个文件通过。
+
+---
+
 # 1.4.1
 
 把四个场景模式注册进宿主「新会话预设下拉」，补齐 v1.4.0 留下的最后一处产品化短板。
