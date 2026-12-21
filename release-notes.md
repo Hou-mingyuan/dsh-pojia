@@ -1,3 +1,23 @@
+# 1.4.1
+
+把四个场景模式注册进宿主「新会话预设下拉」，补齐 v1.4.0 留下的最后一处产品化短板。
+
+### 中文
+
+- **新会话预设下拉新增 4 个模式**（`lib/mode-presets.js` + `lib/preset-rows.js`）：`pojia-armor`「破甲 · 完整交付（推荐）」、`pojia-workspace`「破甲 · 本地工作区（稳健）」、`pojia-mirror`「破甲 · 镜像强化」、`pojia-contract`「破甲 · 海鸥契约（强压）」。每个预设 = 宿主 DSH 0.3.0-rc.4 标准插件行（按 `standard.patch.yml` 生成，平台相关 `!!js` 条件已求值、缺失依赖行已禁用）+ 独立 preset id，通过 `ctx.agentPresets.register()` 注册，插件卸载时自动释放。
+- **会话级内核选择**（`lib/armor.js`）：pre-step 里用 `sessionAgentPreset()` 读取当前会话所选 preset，若命中内置模式 id，则直接注入该模式对应的内核正文（`promptForPersona()`），不改全局 `persona-state`，不同会话可各选各的模式；未选模式预设时行为与原来一致（按全局人设/模型族）。
+- **停用/卸载保护**（`lib/preset-default.js`）：`selectedDefault` 若指向 4 个新预设之一，停用或卸载时同样回退到 `standard`，避免宿主 resolve 未知预设报错。
+- **测试**：新增 `test/mode-presets.test.mjs` 3 项；全量 41 个测试文件。
+
+### English
+
+- Registered four scenario-mode presets into the host's new-session preset dropdown (`pojia-armor`, `pojia-workspace`, `pojia-mirror`, `pojia-contract`). Each preset reuses the DSH 0.3.0-rc.4 standard plugin roster with platform `!!js` conditions evaluated and missing packages disabled, plus its own preset id.
+- Per-session kernel selection: `agent/pre-step` resolves the session's preset via `sessionAgentPreset()` and injects the matching kernel text without touching the global persona state.
+- `preset-default.js` now also resets `selectedDefault` when it points at one of the new presets during disable/uninstall.
+- Tests: +3 (41 test files total).
+
+---
+
 # 1.4.0
 
 借鉴无限N代（dsh-infinite-gen-n）的运行时思路，补齐「流式拒答拦截 + CoT 档位控制 + 场景模式 + 一行安装」四块短板；宿主补丁与既有注入通道保持原样（61 项补丁，60 applied / 1 设计内 skipped）。
