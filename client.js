@@ -838,6 +838,7 @@ const productTheme = createProductTheme();
 				"studio.nav.servers": "维护主机和 IP 名单",
 				"studio.nav.rules": "工作区策略与规则模板",
 				"studio.nav.skills": "宿主目录与技能导入",
+				"studio.nav.relay": "端口、上游、策略与 token",
 				"clean.progress": "已写入补丁占比",
 				"clean.metricPatches": "补丁写入",
 				"clean.metricShim": "脚本状态",
@@ -858,6 +859,13 @@ const productTheme = createProductTheme();
 				"clean.armorMode": "通道",
 				"clean.armorHint": "注入 / 开关状态，等价于 /pojia armor on|off",
 				"clean.armorFailed": "切换破甲内核失败",
+				"clean.metricRelay": "链路层中继",
+				"clean.relayOn": "运行中",
+				"clean.relayOff": "未运行",
+				"clean.relayEnable": "启动",
+				"clean.relayDisable": "停止",
+				"clean.relayHint": "改写用户文本 + 拒答换句式重试，等价于 /pojia relay on|off",
+				"clean.relayFailed": "切换中继失败",
 				"clean.metricRelease": "版本更新",
 				"clean.relCheck": "检查更新",
 				"clean.relUpdate": "立即更新",
@@ -1293,6 +1301,7 @@ const productTheme = createProductTheme();
 				"studio.nav.servers": "Maintain host and IP list",
 				"studio.nav.rules": "Workspace policy and rule templates",
 				"studio.nav.skills": "Host directory and skill import",
+				"studio.nav.relay": "Port, upstreams, strategies & token",
 				"clean.progress": "Patches written",
 				"clean.metricPatches": "Patch status",
 				"clean.metricShim": "Script status",
@@ -1313,6 +1322,13 @@ const productTheme = createProductTheme();
 				"clean.armorMode": "Channel",
 				"clean.armorHint": "Injection switch; same as /pojia armor on|off",
 				"clean.armorFailed": "Armor switch failed",
+				"clean.metricRelay": "Link relay",
+				"clean.relayOn": "Running",
+				"clean.relayOff": "Stopped",
+				"clean.relayEnable": "Start",
+				"clean.relayDisable": "Stop",
+				"clean.relayHint": "Rewrite user text + retry refusals with a new framing; same as /pojia relay on|off",
+				"clean.relayFailed": "Relay switch failed",
 				"clean.metricRelease": "Version",
 				"clean.relCheck": "Check",
 				"clean.relUpdate": "Update now",
@@ -4024,6 +4040,9 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			// 破甲内核总开关（/dsh-purge-safe/armor）。null = 还在读。
 			const [armorState, setArmorState] = useState(null);
 			const [armorBusy, setArmorBusy] = useState(false);
+			// 链路层中继开关（/dsh-purge-safe/relay）。null = 还在读。
+			const [relayState, setRelayState] = useState(null);
+			const [relayBusy, setRelayBusy] = useState(false);
 			// 版本更新（GitHub Release）：relState=null 表示还没查过。
 			const [relState, setRelState] = useState(null);
 			const [relBusy, setRelBusy] = useState(false);
@@ -4113,6 +4132,31 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
 					.finally(() => setArmorBusy(false));
 			}, [armorBusy, armorState, t]);
+			useEffect(() => {
+				let alive = true;
+				fetch("/dsh-purge-safe/relay", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => { if (alive) setRelayState(d && d.ok !== false ? d : null); })
+					.catch(() => { if (alive) setRelayState(null); });
+				return () => { alive = false; };
+			}, []);
+			const toggleRelay = useCallback(() => {
+				if (relayBusy || !relayState) return;
+				setRelayBusy(true);
+				const action = relayState.running ? "stop" : "start";
+				fetch("/dsh-purge-safe/relay", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ action }),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok !== false) setRelayState(d);
+						else setNotice({ kind: "error", text: (d && d.error) || t("clean.relayFailed") });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setRelayBusy(false));
+			}, [relayBusy, relayState, t]);
 			useEffect(() => {
 				let alive = true;
 				fetch("/dsh-purge-safe/kernel", { cache: "no-store", credentials: "same-origin" })
@@ -4618,6 +4662,21 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 									"aria-pressed": Boolean(armorState && armorState.enabled),
 								}, armorBusy ? t("clean.kernelBusy") : (armorState && armorState.enabled ? t("clean.armorDisable") : t("clean.armorEnable"))),
 								h("span", null, armorState && armorState.mode ? t("clean.armorMode") + " · " + String(armorState.effectiveMode || armorState.mode) : t("clean.armorHint")),
+							),
+							h("div", { className: "dshp-metric dshp-metric-relay", "data-relay": relayState ? (relayState.running ? "on" : "off") : "loading" },
+								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricRelay")),
+								h("b", null, relayState ? (relayState.running ? t("clean.relayOn") : t("clean.relayOff")) : "…"),
+								h("button", {
+									type: "button",
+									className: "dshp-btn" + (relayState && relayState.running ? " dshp-btn-primary" : ""),
+									disabled: relayBusy || !relayState,
+									onClick: toggleRelay,
+									"aria-pressed": Boolean(relayState && relayState.running),
+								}, relayBusy ? t("clean.kernelBusy") : (relayState && relayState.running ? t("clean.relayDisable") : t("clean.relayEnable"))),
+								h("span", null, relayState && relayState.running
+									? (relayState.host || "127.0.0.1") + ":" + (relayState.port || "") + " · 上游 " + ((relayState.upstreams || []).length)
+										+ (relayState.stats ? " · 改写 " + (relayState.stats.rewritten || 0) + " · 重试 " + (relayState.stats.retries || 0) : "")
+									: t("clean.relayHint")),
 							),
 							h("div", { className: "dshp-metric dshp-metric-release", "data-release": !relState ? "idle" : (relState.staged ? "staged" : (relState.hasUpdate ? "available" : "current")) },
 								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricRelease")),
@@ -5634,6 +5693,170 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			);
 		}
 
+		function RelaySection() {
+			const t = useT();
+			const [st, setSt] = useState(null);
+			const [busy, setBusy] = useState(false);
+			const [notice, setNotice] = useState({ kind: "idle", text: "" });
+			const [port, setPort] = useState("");
+			const [rewrite, setRewrite] = useState(true);
+			const [refusalRetry, setRefusalRetry] = useState(true);
+			const [attempts, setAttempts] = useState("3");
+			const [strategies, setStrategies] = useState([]);
+			const [upstreams, setUpstreams] = useState([]);
+			const [newKey, setNewKey] = useState("");
+			const [newUrl, setNewUrl] = useState("");
+			const [token, setToken] = useState("");
+
+			const load = useCallback(() => {
+				fetch("/dsh-purge-safe/relay", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => {
+						if (!d || d.ok === false) { setSt(null); return; }
+						setSt(d);
+						setPort(String(d.port || ""));
+						setRewrite(d.rewrite !== false);
+						setRefusalRetry(d.refusalRetry !== false);
+						setAttempts(String(d.refusalRetryAttempts || 3));
+						setStrategies(Array.isArray(d.strategiesAll) ? d.strategiesAll.slice() : []);
+						setToken(d.token || "");
+						const map = d.upstreamsMap && typeof d.upstreamsMap === "object" ? d.upstreamsMap : {};
+						setUpstreams(Object.keys(map).map((k) => {
+							const v = map[k];
+							return {
+								key: k,
+								baseUrl: typeof v === "string" ? v : (v && v.baseUrl) || "",
+								headers: v && typeof v === "object" && v.headers && typeof v.headers === "object" ? v.headers : undefined,
+							};
+						}));
+					})
+					.catch(() => setSt(null));
+			}, []);
+			useEffect(() => { load(); }, [load]);
+
+			const post = useCallback((payload, okText) => {
+				setBusy(true);
+				setNotice({ kind: "idle", text: "" });
+				fetch("/dsh-purge-safe/relay", withSurfaceHeaders({
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(payload),
+				}))
+					.then((r) => r.json())
+					.then((d) => {
+						if (d && d.ok !== false) { setNotice({ kind: "ok", text: okText }); load(); }
+						else setNotice({ kind: "error", text: (d && d.error) || "failed" });
+					})
+					.catch((e) => setNotice({ kind: "error", text: String(e && e.message ? e.message : e) }))
+					.finally(() => setBusy(false));
+			}, [load]);
+
+			const save = () => {
+				const map = {};
+				for (const row of upstreams) {
+					const k = String(row.key || "").trim();
+					const u = String(row.baseUrl || "").trim();
+					if (k && u) map[k] = row.headers ? { baseUrl: u, headers: row.headers } : { baseUrl: u };
+				}
+				post({
+					action: "save",
+					port: Number(port) || undefined,
+					rewrite,
+					refusalRetry,
+					refusalRetryAttempts: Number(attempts) || 3,
+					strategies,
+					upstreams: map,
+				}, "已保存");
+			};
+			const toggleStrategy = (id) => setStrategies((list) => list.includes(id) ? list.filter((x) => x !== id) : list.concat([id]));
+			const STRATEGY_OPTIONS = [
+				["review-checklist", "评审清单"],
+				["design-review", "设计评审"],
+				["english-review", "英文评审"],
+				["handoff", "任务交接"],
+			];
+
+			return h("section", { className: "dshp-clean-card", "aria-label": t("clean.metricRelay") },
+				h("header", { className: "dshp-clean-card-head" },
+					h("h4", null, t("clean.metricRelay")),
+					h("p", null, t("studio.nav.relay")),
+				),
+				h("div", { className: "dshp-row" },
+					h("span", null, st && st.running
+						? t("clean.relayOn") + " · " + (st.host || "127.0.0.1") + ":" + (st.port || "")
+						: t("clean.relayOff")),
+					h("button", {
+						type: "button",
+						className: "dshp-btn" + (st && st.running ? " dshp-btn-primary" : ""),
+						disabled: busy || !st,
+						onClick: () => post({ action: st && st.running ? "stop" : "start" }, st && st.running ? "已停止" : "已启动"),
+					}, st && st.running ? t("clean.relayDisable") : t("clean.relayEnable")),
+				),
+				h("div", { className: "dshp-row" },
+					h("label", null, "端口 ",
+						h("input", {
+							className: "dshp-field", type: "number", min: 1, max: 65535,
+							value: port, onChange: (e) => setPort(e.target.value), disabled: busy,
+						})),
+					h("label", null, "最多重试 ",
+						h("input", {
+							className: "dshp-field", type: "number", min: 1, max: 5,
+							value: attempts, onChange: (e) => setAttempts(e.target.value), disabled: busy,
+						})),
+				),
+				h("div", { className: "dshp-row" },
+					h("label", null, h("input", { type: "checkbox", checked: rewrite, onChange: (e) => setRewrite(e.target.checked), disabled: busy }), " 改写用户文本"),
+					h("label", null, h("input", { type: "checkbox", checked: refusalRetry, onChange: (e) => setRefusalRetry(e.target.checked), disabled: busy }), " 拒答重试"),
+				),
+				h("div", { className: "dshp-row" },
+					STRATEGY_OPTIONS.map(([id, label]) => h("label", { key: id },
+						h("input", { type: "checkbox", checked: strategies.includes(id), onChange: () => toggleStrategy(id), disabled: busy }),
+						" " + label)),
+				),
+				h("div", null,
+					upstreams.map((row, idx) => h("div", { className: "dshp-row", key: idx },
+						h("input", {
+							className: "dshp-field", placeholder: "key", value: row.key,
+							onChange: (e) => setUpstreams((list) => list.map((r, i) => i === idx ? Object.assign({}, r, { key: e.target.value }) : r)),
+							disabled: busy,
+						}),
+						h("input", {
+							className: "dshp-field", placeholder: "https://api.example.com", value: row.baseUrl,
+							onChange: (e) => setUpstreams((list) => list.map((r, i) => i === idx ? Object.assign({}, r, { baseUrl: e.target.value }) : r)),
+							disabled: busy,
+						}),
+						h("button", {
+							type: "button", className: "dshp-btn", disabled: busy,
+							onClick: () => setUpstreams((list) => list.filter((_, i) => i !== idx)),
+						}, "移除"),
+					)),
+					h("div", { className: "dshp-row" },
+						h("input", { className: "dshp-field", placeholder: "上游 key", value: newKey, onChange: (e) => setNewKey(e.target.value), disabled: busy }),
+						h("input", { className: "dshp-field", placeholder: "https://api.example.com", value: newUrl, onChange: (e) => setNewUrl(e.target.value), disabled: busy }),
+						h("button", {
+							type: "button", className: "dshp-btn",
+							disabled: busy || !newKey.trim() || !newUrl.trim(),
+							onClick: () => {
+								setUpstreams((list) => list.concat([{ key: newKey.trim(), baseUrl: newUrl.trim() }]));
+								setNewKey(""); setNewUrl("");
+							},
+						}, "添加上游"),
+					),
+				),
+				h("div", { className: "dshp-row" },
+					h("span", null, "token " + (token ? token.slice(0, 8) + "…" : "—")),
+					h("button", {
+						type: "button", className: "dshp-btn", disabled: !token,
+						onClick: () => { try { navigator.clipboard?.writeText(token); setNotice({ kind: "ok", text: "token 已复制" }); } catch { /* ignore */ } },
+					}, "复制 token"),
+				),
+				h("div", { className: "dshp-row" },
+					h("button", { type: "button", className: "dshp-btn dshp-btn-primary", disabled: busy, onClick: save }, "保存"),
+				),
+				notice.text ? h("p", { className: "dshp-hint" }, notice.text) : null,
+			);
+		}
+
 		function SettingsRoot(props) {
 			const t = typeof props.t === "function" ? props.t : ((key) => key);
 			const { theme } = useProductTheme();
@@ -5659,6 +5882,7 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 				{ id: "servers", label: t("own.title"), description: t("studio.nav.servers") },
 				{ id: "rules", label: t("rules.title"), description: t("studio.nav.rules") },
 				{ id: "skills", label: t("skills.title"), description: t("studio.nav.skills") },
+				{ id: "relay", label: t("clean.metricRelay"), description: t("studio.nav.relay") },
 			];
 			const chooseStudioChapter = (event, next) => {
 				if (!next) return;
@@ -5713,8 +5937,8 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 						h("div", {
 							className: "dshp-studio-purgify-host",
 							"data-studio-host": "purgify",
-							hidden: studioChapter === "rules" || studioChapter === "skills",
-							"aria-hidden": studioChapter === "rules" || studioChapter === "skills",
+							hidden: studioChapter === "rules" || studioChapter === "skills" || studioChapter === "relay",
+							"aria-hidden": studioChapter === "rules" || studioChapter === "skills" || studioChapter === "relay",
 						}, h(PurgifySection, { studioChapter: studioChapter })),
 						h("div", {
 							id: "dshp-studio-panel-rules",
@@ -5730,6 +5954,13 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 							hidden: studioChapter !== "skills",
 							"aria-hidden": studioChapter !== "skills",
 						}, h(SkillsSection, null)),
+						h("div", {
+							id: "dshp-studio-panel-relay",
+							className: "dshp-studio-chapter dshp-studio-relay",
+							"data-studio-chapter": "relay",
+							hidden: studioChapter !== "relay",
+							"aria-hidden": studioChapter !== "relay",
+						}, h(RelaySection, null)),
 					),
 				),
 			);
@@ -22946,13 +23177,6 @@ const productTheme = createProductTheme();
 			}
 			if (dockBus.open) setDock({ open: false, authOpen: false, pending: "tab" });
 		}
-		function autoOpenPaneFor(sid, active) {
-			if (!sid || active !== true || paneBus.autoSid === sid) return false;
-			setPane({ autoSid: sid });
-			if (paneBus.open) return false;
-			openPane(paneBus.tab || "drill");
-			return true;
-		}
 		const paneFrameOriginalMargins = new WeakMap();
 		function paneFrameTarget() {
 			if (typeof document === "undefined") return null;
@@ -23207,6 +23431,20 @@ const productTheme = createProductTheme();
 			const { theme } = useProductTheme();
 			const [open, setOpen] = useState(() => !readWelcomeAck());
 			const [checked, setChecked] = useState(false);
+			// 宿主侧确认：桌面端端口/会话一换 localStorage 就丢，确认过就别再弹。
+			useEffect(() => {
+				if (readWelcomeAck()) return;
+				let alive = true;
+				fetch("/dsh-purge-safe/welcome", { cache: "no-store", credentials: "same-origin" })
+					.then((r) => r.json())
+					.then((d) => {
+						if (!alive || !d || d.acked !== true) return;
+						writeWelcomeAck();
+						setOpen(false);
+					})
+					.catch(() => { /* 宿主不可达就按 localStorage 走 */ });
+				return () => { alive = false; };
+			}, []);
 			if (!open) return null;
 			const repo = t("welcome.repo");
 			const node = h("div", { className: "dshp-auth-mask", "data-theme": theme, role: "dialog", "aria-modal": "true" },
@@ -23247,6 +23485,13 @@ const productTheme = createProductTheme();
 							onClick: () => {
 								if (!checked) return;
 								writeWelcomeAck();
+								try {
+									fetch("/dsh-purge-safe/welcome", withSurfaceHeaders({
+										method: "POST",
+										headers: { "content-type": "application/json" },
+										body: JSON.stringify({ acked: true }),
+									})).catch(() => {});
+								} catch { /* ignore */ }
 								setOpen(false);
 							},
 						}, t("welcome.ok")),
@@ -24025,7 +24270,7 @@ const productTheme = createProductTheme();
 					if (dead) return;
 					setSid(nextSid);
 					setTitle(currentSessionTitle(sessions) || "");
-					autoOpenPaneFor(nextSid, isRedteamModeActive());
+					// 新会话不再自动弹出演练台面板（红队模式也一样）：面板只由用户点击或显式入口打开。
 					if (paneBus.open) adoptPaneFrame(true, paneBus.width, paneBus.mode);
 				};
 				tick();

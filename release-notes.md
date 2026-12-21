@@ -1,3 +1,41 @@
+# 1.3.0
+
+融合 Seep-Reverse-Lab 的两块能力：链路层中继（网络层防拒/改写）与 Seep 逆向工具链可选桥接（外部 MCP）。
+
+### 中文
+
+- **链路层中继（`lib/relay/`）**：本地 HTTP 代理，任何支持自定义 `baseUrl` 的客户端都能接入。请求离开本机前只改写 `role=user` 文本，注入前缀整条跳过，代码块/行内代码不参与改写，规则最长优先单趟不回扫；响应支持 JSON 与 SSE，检测到拒答后按策略级联重试（原样 → 评审清单 → 设计评审 → 英文评审 → 任务交接），对客户端透明。支持 OpenAI Chat / Anthropic Messages / OpenAI Responses 三协议。请求体、响应体、鉴权头不落盘。
+- **命令与 CLI**：`/pojia relay status|start|stop|on|off|token|rules`；`dsh-pojia relay status|serve|token|add-upstream|rules`。配置在 `$DSH_HOME/pojia/relay.json`。清洗面板新增「链路层中继」卡片（显示运行状态/地址/上游数/实时统计，一键启停），走 `/dsh-purge-safe/relay`；`on|off` 与 `set` 热切换改写/拒答重试，下一次请求立即生效。侧栏新增「链路层中继」章节：端口、上游增删、策略勾选、重试次数、token 复制与保存（运行中改端口自动重启中继）。
+- **Seep 工具链可选桥接（`lib/seep-bridge.js`）**：配置 `seepEnable: true` + `seepRoot` 后运行时以外部 MCP 挂载 `seep_mcp_server.py`，可选挂载技能目录；不复制对方 GPL 代码，未配置时静默跳过。状态：`/pojia seep`。
+- **新增配置项**：`relayAutoStart` / `relayPort` / `seepEnable` / `seepRoot` / `seepPython` / `seepSkills` / `seepTimeoutMs`，全部进 config-guard 校验。
+- **拒答识别统一口径**：中继复用破甲内核的 `armorScore`（同一套词表），网络层与出口守卫判定一致；上游支持自定义 `headers`；`/pojia relay upstream list|add|remove`；`/pojia doctor` 新增「链路中继」「Seep 桥接」两行。
+- **修复「检查更新」报 HTTP 403**：未登录的 GitHub API 只有 60 次/小时/IP，代理出口 IP 被共享时会 403。`checkRelease` 现在按 代理 API → 直连 API → github.com 网页兜底（`releases/latest` 跳转取 tag + `expanded_assets` 解析 installer.zip）依次尝试；错误消息带上 GitHub 返回的说明；`stageUpdate` 下载失败也会换直连重试。
+- **新增工具**：`pojia_relay`（中继 status/start/stop/on/off/upstream/save）、`pojia_seep`（桥接 status/mount）、`pojia_update`（检查更新，三级兜底）。`dshTargets` 补上 `0.3.0-rc.2`。
+- **测试**：新增 `test/relay.test.mjs` 14 项；全量 335 项全绿。
+- **修复红队模式「加载失败」**：预设模板和安装器 `renderToolsPackage` 里的 `redteam-tools` 行还写着旧包名 `dsh-purge-safe/redteam/tools`，DSH 0.3.0-rc.2 里该包已改名 `dsh-pojia`，导致 `redteam-tools (dsh-purge-safe/redteam/tools): never started`，整份预设 `registered-broken`。现在模板、归一化规则、已安装副本统一改成 `dsh-pojia/redteam/tools`，注册状态回到 `registered`、`broken: null`。
+- **首次安装「用户须知」弹窗只弹一次**：确认状态原本只存在浏览器 localStorage，桌面端端口/新会话一换 origin 就丢，弹窗反复出现。现在确认会落盘到 `$DSH_HOME/pojia/welcome.json`（新路由 `/dsh-purge-safe/welcome`，GET 查状态 / POST 记确认），客户端挂载时先问宿主，确认过就不再弹。
+- **新会话不再自动弹出演练台面板**：`client.js` 里红队模式下每次切到新会话都会 `autoOpenPaneFor()` 把浮窗拉起来。已去掉这个自动打开，面板只在用户点击或显式入口时打开。
+- **适配 DSH 0.3.0-rc.3**：`package.json` 的 `dshTarget` / `dshTargets` 补上 `0.3.0-rc.3`。对比 rc.3 与 rc.2 的安装包（解 asar 逐文件核对）：64 条已打补丁的锚点在 rc.3 全部仍然匹配（patchStatus 集合与 rc.2 一致），pi-ai 仍为 1.9.0；rc.3 升级指南只有 4 条（Chat 预设工具集与工作目录上下文、Computer Use 默认技能、Computer Use 默认开启、CUA 构建清理），不涉及本插件改过的面。
+- **适配 DSH 0.3.0-rc.4**：`package.json` 的 `dshTarget` / `dshTargets` 补上 `0.3.0-rc.4`。解包 rc.4 的 `app.asar` 逐条核对：61 条补丁里 60 条锚点匹配并 applied，`#55` 仍为设计内 skipped（与 rc.2 / rc.3 一致）；`pojia_doctor` 报「DSH 0.3.0-rc.4（目标命中）· 补丁 60/61 applied」，native 接缝全部可用。rc.4 安装包里没有 docs/upgrade-guide，未发现涉及本插件改动面的升级项。
+- **doctor 模型行改读会话实际模型**：优先用最近一次注入画像（`armor.profile` 的 provider/model）显示「会话实际」，与 settings 默认不一致时另起一行标「默认(settings)」；「杠杆」建议也改用会话实际模型选族。
+- **清理**：`client.js` 删除已无调用的 `autoOpenPaneFor` 定义。
+
+### English
+
+- **Link-layer relay (`lib/relay/`)**: local HTTP proxy for any client that supports a custom `baseUrl`. Rewrites only `role=user` text before the request leaves the machine (guard prefixes skipped, fenced/inline code untouched, longest-match single-pass rules); detects refusals in JSON and SSE responses and retries with a strategy cascade (original → review checklist → design review → English review → task handoff), transparent to the client. Supports OpenAI Chat / Anthropic Messages / OpenAI Responses. Request bodies, response bodies and auth headers are never written to disk.
+- **Commands / CLI**: `/pojia relay status|start|stop|on|off|token|rules`; `dsh-pojia relay status|serve|token|add-upstream|rules`. Config lives in `$DSH_HOME/pojia/relay.json`. The clean panel gained a "Link relay" card (status / address / upstream count, one-click start-stop) backed by `/dsh-purge-safe/relay`; `on|off` and `set` hot-toggle rewriting and refusal retry, effective on the next request.
+- **Optional Seep toolchain bridge (`lib/seep-bridge.js`)**: with `seepEnable: true` + `seepRoot`, mounts `seep_mcp_server.py` as an external MCP process and optionally mounts its skill dirs at runtime; no GPL code is copied, and it silently skips when unconfigured. Status: `/pojia seep`.
+- **New config keys**: `relayAutoStart` / `relayPort` / `seepEnable` / `seepRoot` / `seepPython` / `seepSkills` / `seepTimeoutMs`, all validated by config-guard.
+- **Shared refusal classifier**: the relay reuses the armor kernel's `armorScore` (same word lists), so network-layer and turn-guard verdicts agree; per-upstream custom `headers` supported; `/pojia relay upstream list|add|remove`; `/pojia doctor` gained "link relay" and "Seep bridge" lines.
+- **Fixed "check update" HTTP 403**: the unauthenticated GitHub API allows only 60 requests/hour/IP, so a shared proxy exit IP gets 403. `checkRelease` now tries proxied API → direct API → github.com web fallback (`releases/latest` redirect for the tag + `expanded_assets` to find installer.zip); error messages include GitHub's explanation; `stageUpdate` retries the download directly when the proxy fails.
+- **New tools**: `pojia_relay` (relay status/start/stop/on/off/upstream/save), `pojia_seep` (bridge status/mount), `pojia_update` (check updates, three-level fallback). `dshTargets` now includes `0.3.0-rc.2`.
+- **Tests**: new `test/relay.test.mjs` (14 tests); full suite 335/335 green.
+- **Fixed redteam preset "load failed"**: the preset template and installer `renderToolsPackage` still referenced the old package name `dsh-purge-safe/redteam/tools`; the package is now `dsh-pojia` on DSH 0.3.0-rc.2, so the row reported `redteam-tools (dsh-purge-safe/redteam/tools): never started` and the whole preset was `registered-broken`. Template, normalizer and installed copy now use `dsh-pojia/redteam/tools`; registration is back to `registered` with `broken: null`.
+- **First-install "User notice" popup shows only once**: the ack lived only in browser localStorage, and a new origin (desktop port / new session) lost it, so the popup returned every time. The ack is now persisted host-side at `$DSH_HOME/pojia/welcome.json` via the new `/dsh-purge-safe/welcome` route (GET status / POST ack); the client asks the host on mount and stops showing it once acknowledged.
+- **No auto-opening drill console on a new session**: in `client.js`, red-team mode called `autoOpenPaneFor()` on every new session and popped the floating pane. The auto-open is removed; the pane now opens only on a user click or explicit entry.
+- **DSH 0.3.0-rc.3 target**: `package.json` `dshTarget` / `dshTargets` now include `0.3.0-rc.3`. Compared the rc.3 and rc.2 installers (asar extracted, file by file): all 64 patch anchors still match in rc.3 (patchStatus sets identical to rc.2), pi-ai is still 1.9.0; the rc.3 upgrade guide has only 4 items (Chat preset tool set and working-directory context, Computer Use default skill, Computer Use default on, CUA build cleanup), none touching surfaces this plugin changes.
+- **DSH 0.3.0-rc.4 target**: `package.json` `dshTarget` / `dshTargets` now include `0.3.0-rc.4`. Checked the extracted rc.4 `app.asar` patch by patch: 60 of 61 patches match and apply, `#55` stays skipped by design (same as rc.2 / rc.3); `pojia_doctor` reports "DSH 0.3.0-rc.4 (target hit) · patches 60/61 applied" and every native seam is available. The rc.4 package ships no docs/upgrade-guide, and no upgrade item touching this plugin's surfaces was found.
+
 # 1.2.2
 
 DSH 0.3.0-rc.1 适配。宿主跨大版本重构（session 拆包、exec-host 改名、pi-ai 1.9、systemPromptUpdate 下沉到模型目录），原有 63 条清洗里 6 条锚点失效，本次全部修好，并新增 2 条接管迁移后的落点。

@@ -181,7 +181,7 @@
     instructionHint: true
 
 - id: redteam-tools
-  name: dsh-purge-safe/redteam/tools
+  name: dsh-pojia/redteam/tools
 
 - id: agent-instructions
   name: '@deepseek-ai/dsh-agent-instructions'

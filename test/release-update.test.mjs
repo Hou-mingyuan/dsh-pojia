@@ -29,6 +29,19 @@ test("release-update: detectProxy 环境变量优先", async () => {
   assert.equal(detectProxy({ NO_PROXY: "*" }), detectProxy(), "没给变量时走系统探测，不抛");
 });
 
+test("release-update: 网页兜底解析（releases/latest 跳转 + expanded_assets）", async () => {
+  const { parseLatestTagFromLocation, parseInstallerAssetFromHtml } = await load();
+  assert.equal(parseLatestTagFromLocation("https://github.com/superj0107/dsh-pojia/releases/tag/v1.2.2"), "v1.2.2");
+  assert.equal(parseLatestTagFromLocation("https://github.com/superj0107/dsh-pojia/releases/tag/1.3.0"), "1.3.0");
+  assert.equal(parseLatestTagFromLocation("https://github.com/superj0107/dsh-pojia/releases/latest"), "");
+  assert.equal(parseLatestTagFromLocation(""), "");
+
+  const html = '<a href="/superj0107/dsh-pojia/releases/download/v1.2.2/dsh-pojia-1.2.2-installer.zip">installer</a>'
+    + '<a href="/superj0107/dsh-pojia/releases/download/v1.2.2/dsh-pojia-1.2.2.tgz">tgz</a>';
+  assert.equal(parseInstallerAssetFromHtml(html), "/superj0107/dsh-pojia/releases/download/v1.2.2/dsh-pojia-1.2.2-installer.zip");
+  assert.equal(parseInstallerAssetFromHtml("<html>nothing</html>"), "");
+});
+
 test("release-update: 没有 pending 时 applyPendingUpdate 返回 no-pending", async () => {
   const { applyPendingUpdate } = await load();
   const r = applyPendingUpdate({ dshHome: home, pluginRoot: home });

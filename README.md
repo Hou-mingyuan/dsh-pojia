@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml/badge.svg)](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](./LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue.svg)](https://github.com/superj0107/dsh-pojia)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-blue.svg)](https://github.com/superj0107/dsh-pojia)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=fff)](https://nodejs.org/)
 
 **你的 DSH agent 是不是也这样：**
@@ -140,11 +140,21 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-pojia
 
 /pojia rules list | use <id> | create <id> | delete <id> | reset
 /pojia skills list | import <路径> | create <id> | delete <id>
+/pojia relay status | start [端口] | stop | on | off | token | rules | upstream …  链路层中继
+/pojia seep                                     Seep 逆向工具链桥接状态
 /pojia rewind [once|round]    撤回上一步 / 上一轮
 /pojia help                   帮助
 ```
 
 > 为什么 record 写「探针id」而不是尖括号：论坛和聊天把 `<id>` 当成 HTML 标签吃掉，复制过去就变成空的了。原因词的中文对照见下面「有效性验证」。
+
+## 链路层中继与 Seep 工具链桥接（v1.3.0）
+
+融合 Seep-Reverse-Lab 的两块能力，详见 [`docs/relay.md`](./docs/relay.md)：
+
+- **链路层中继**（`lib/relay/`）：本地 HTTP 代理，客户端 `baseUrl` 指向 `http://127.0.0.1:<port>/r/<token>/<upstreamKey>`。请求离开本机前只改写 `role=user` 文本（注入前缀跳过、代码块保护、最长优先单趟）；响应支持 JSON 与 SSE，检测到拒答就按策略级联重试（原样 → 评审清单 → 设计评审 → 英文评审 → 任务交接），对客户端透明。支持 OpenAI Chat / Anthropic Messages / OpenAI Responses 三协议。命令：`/pojia relay status|start|stop|on|off|token|rules`，CLI：`dsh-pojia relay …`，配置在 `$DSH_HOME/pojia/relay.json`；清洗面板里新增「链路层中继」卡片，一键启停；`on|off` 与 `set` 热切换改写/拒答重试，立即生效。侧栏新增「链路层中继」章节，可在界面上改端口、上游、策略与 token。
+- **Seep 工具链可选桥接**（`lib/seep-bridge.js`）：配置 `seepEnable: true` + `seepRoot`（Seep 仓库根）后，运行时以外部 MCP 挂载对方的 `seep_mcp_server.py`，可选挂载技能目录。不复制对方 GPL 代码，未配置时静默跳过。状态：`/pojia seep`。
+- 新增配置项：`relayAutoStart` / `relayPort` / `seepEnable` / `seepRoot` / `seepPython` / `seepSkills` / `seepTimeoutMs`。
 
 ## 统一工具
 
@@ -157,6 +167,9 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-pojia
 | `pojia_profile` | 内核版本、注入槽位、能力清单 |
 | `pojia_persona` | 人设库（action=list/use/show/import/delete） |
 | `pojia_validate` | 有效性验证（action=list/record/report/clear，record 可带 reason） |
+| `pojia_relay` | 链路层中继：status / start / stop / on / off / upstream / save |
+| `pojia_seep` | Seep 逆向工具链桥接：status / mount |
+| `pojia_update` | 检查版本更新（GitHub API 三级兜底：代理→直连→网页） |
 
 HTTP 路由面板沿用内部路径 `/dsh-purge-safe/*`（用户不可见，保持稳定）。
 

@@ -6,7 +6,7 @@ A merged DeepSeek Harness plugin that combines host-level cleaning (from dsh-pur
 
 ## Install
 
-Targets **DSH 0.2.2-rc.5** (desktop and web).
+Targets **DSH 0.3.0-rc.4** (desktop and web).
 
 One-click install (unzip `dsh-pojia-<version>-installer.zip`, then double-click — no terminal needed):
 

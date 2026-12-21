@@ -101,12 +101,12 @@ test("native-seam: syntheticMessage 带来源归属且不进用户提问形态",
   assert.deepEqual(m.content, [{ type: "text", text: "正文" }]);
 });
 
-test("native-seam: audit 在宿主不支持 append 时静默返回 false", async () => {
+test("native-seam: audit 在没有宿主插件记录 API 时静默跳过，不写未知事件", async () => {
   const { audit } = await seam();
   assert.equal(audit({}, "refusal-retry", {}), false);
   const written = [];
-  assert.equal(audit({ session: { append: (t, d) => written.push([t, d]) } }, "refusal-retry", { arm: 1 }), true);
-  assert.deepEqual(written, [["dsh-pojia/refusal-retry", { arm: 1 }]]);
+  assert.equal(audit({ session: { append: (t, d) => written.push([t, d]) } }, "refusal-retry", { arm: 1 }), false);
+  assert.deepEqual(written, []);
 });
 
 test("native-seam: agentCapabilities 正确识别能力", async () => {
