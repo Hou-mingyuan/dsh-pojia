@@ -1,3 +1,24 @@
+# 1.5.0
+
+- **模式差异化工具集**（`lib/mode-presets.js`）：`pojia-workspace` 本地模式禁用 `tool-web`（不联网）；`pojia-contract` 强压模式打开 `tool-plugin-manager`；`pojia-armor` / `pojia-mirror` 保持标准全套。四个模式不再只换提示词，工具行也随模式变化；README 模式表增加「工具集」列。
+- **测试**：`test/mode-presets.test.mjs` 增加工具差异化断言。
+
+---
+
+# 1.4.5
+
+- **README 增加实机截图与 30 秒演示 GIF**：`docs/screenshots/ui-02.png`（清洗工作台：补丁 60/61、破甲内核运行中、链路中继运行中）、`docs/visuals/demo.gif`（清洗工作台 → 演练台 → 漏洞战果）。
+- **dsh.so 已提交**（通过其 Submit 表单，状态 Submitted / 待审核）；**dsh-plugin.org 已提交**（issue #1254）。
+
+---
+
+# 1.4.4
+
+- **README 增加 dsh-plugin.org 收录声明**：加入「本项目授权 DSH Plugin 收录」一行（该站硬性收录条件），并补 `dsh plugin --profile desktop|web add github:superj0107/dsh-pojia` 源码安装命令。
+- **准备上架 dsh-plugin.org / dsh.so**：补齐两个插件市场的收录材料。
+
+---
+
 # 1.4.3
 
 - **预设行去掉生成机器的绝对路径**：`skill-filesystem` 的 `customSkillDirs` 是标准 roster 里 `!!js` 在 Windows 生成机上求值出的绝对路径，换机器/换系统即失效；`modePresetDefinitions()` 现在删除该字段，让宿主使用默认技能目录（与无限N代的做法一致）。

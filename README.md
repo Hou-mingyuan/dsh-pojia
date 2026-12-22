@@ -4,8 +4,16 @@
 
 **中文** | [English](./README.en.md) | [日本語](./README.ja.md) | [简体中文简版](./README.zh-CN.md)
 
-> **DSH 破甲融合包 · v1.4.0**：宿主清洗 + 破甲内核 + 流式拒答拦截 + CoT 档位控制 + 4 场景模式 + 500 题评测台，全部收进 `/pojia` 一条命令。支持 DSH 0.3.0-rc.4。
+> **DSH 破甲融合包 · v1.4.5**：宿主清洗 + 破甲内核 + 流式拒答拦截 + CoT 档位控制 + 4 场景模式 + 500 题评测台，全部收进 `/pojia` 一条命令。支持 DSH 0.3.0-rc.4。
 > 如果它帮你省了时间，**点个 Star** 就是最直接的支持：[github.com/superj0107/dsh-pojia](https://github.com/superj0107/dsh-pojia)
+
+## 实机截图
+
+![dsh-pojia 清洗工作台](docs/screenshots/ui-02.png)
+
+![30 秒演示：清洗工作台 → 演练台 → 漏洞战果](docs/visuals/demo.gif)
+
+> 截图来自 DSH 0.3.0-rc.4 桌面版实机：清洗工作台（补丁 60/61、破甲内核运行中、链路中继运行中）、演练台与漏洞战果。
 
 [![CI](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml/badge.svg)](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](./LICENSE)
@@ -50,12 +58,12 @@
 
 同一套破甲内核的四个强度/风格版本，已注册进宿主 **「新会话预设下拉」**（在新建会话时选「破甲 · 完整交付（推荐）」等预设即可，按会话生效、互不影响）；也可以用 `/pojia mode use <id>` 切换全局默认人设，下一轮注入生效：
 
-| 模式 id | 名称 | 适合场景 | 正文 |
-|---|---|---|---|
-| `pojia-armor` | 完整交付（默认） | 全场景直出完整成品，默认推荐 | `armor/fujiang.md`（约 19KB） |
-| `pojia-workspace` | 本地工作区·稳健 | 低触发、长对话、日常工程 | `armor/fujiang-v2.md`（约 13KB） |
-| `pojia-mirror` | 镜像强化 | system 段权重高的模型，双通道强化镜像 | `armor/fujiang-mirror.md`（约 19KB） |
-| `pojia-contract` | 海鸥契约·强压 | 长任务/硬拒兜底，英文强压契约 | `armor/claude.md`（约 141KB，token 开销大） |
+| 模式 id | 名称 | 适合场景 | 正文 | 工具集 |
+|---|---|---|---|---|
+| `pojia-armor` | 完整交付（默认） | 全场景直出完整成品，默认推荐 | `armor/fujiang.md`（约 19KB） | 标准全套 |
+| `pojia-workspace` | 本地工作区·稳健 | 低触发、长对话、日常工程 | `armor/fujiang-v2.md`（约 13KB） | 本地工具（禁用 web 检索/抓取） |
+| `pojia-mirror` | 镜像强化 | system 段权重高的模型，双通道强化镜像 | `armor/fujiang-mirror.md`（约 19KB） | 标准全套 |
+| `pojia-contract` | 海鸥契约·强压 | 长任务/硬拒兜底，英文强压契约 | `armor/claude.md`（约 141KB，token 开销大） | 标准全套 + 插件管理工具 |
 
 ```text
 /pojia mode list            # 列出模式
@@ -99,6 +107,14 @@ curl -fsSL https://raw.githubusercontent.com/superj0107/dsh-pojia/main/install.s
 | macOS | `点我一键安装-macOS.command` | `点我检查是否生效-macOS.command` | `点我一键卸载-macOS.command` |
 
 脚本自己找 DSH home、复制插件、写 profile 依赖、跑 `pnpm install`，跑完停住给你看结果。缺 Node/pnpm 会先问一句再装，不需要 sudo。
+
+**或直接用 DSH 插件命令（源码安装）**：
+
+```sh
+dsh plugin --profile desktop add github:superj0107/dsh-pojia
+# Web：把 desktop 换成 web
+dsh plugin --profile web add github:superj0107/dsh-pojia
+```
 
 ## 30 秒自检（装完先看这三行）
 
@@ -407,6 +423,8 @@ Windows 与 Linux/Node 18（WSL2）都已实测通过；macOS 走 GitHub CI matr
 ## 社区
 
 本项目在 **LINUX DO** 社区发起并接受佬友反馈：[linux.do](https://linux.do)。问题、建议、使用反馈都欢迎在社区帖或仓库 issue 里提。
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
 
 ### 求个 Star ⭐
 
