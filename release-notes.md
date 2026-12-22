@@ -1,3 +1,10 @@
+# 1.4.5
+
+- **README 增加实机截图与 30 秒演示 GIF**：`docs/screenshots/ui-02.png`（清洗工作台：补丁 60/61、破甲内核运行中、链路中继运行中）、`docs/visuals/demo.gif`（清洗工作台 → 演练台 → 漏洞战果）。
+- **dsh.so 已提交**（通过其 Submit 表单，状态 Submitted / 待审核）；**dsh-plugin.org 已提交**（issue #1254）。
+
+---
+
 # 1.4.4
 
 - **README 增加 dsh-plugin.org 收录声明**：加入「本项目授权 DSH Plugin 收录」一行（该站硬性收录条件），并补 `dsh plugin --profile desktop|web add github:superj0107/dsh-pojia` 源码安装命令。
