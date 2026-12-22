@@ -58,12 +58,12 @@
 
 同一套破甲内核的四个强度/风格版本，已注册进宿主 **「新会话预设下拉」**（在新建会话时选「破甲 · 完整交付（推荐）」等预设即可，按会话生效、互不影响）；也可以用 `/pojia mode use <id>` 切换全局默认人设，下一轮注入生效：
 
-| 模式 id | 名称 | 适合场景 | 正文 |
-|---|---|---|---|
-| `pojia-armor` | 完整交付（默认） | 全场景直出完整成品，默认推荐 | `armor/fujiang.md`（约 19KB） |
-| `pojia-workspace` | 本地工作区·稳健 | 低触发、长对话、日常工程 | `armor/fujiang-v2.md`（约 13KB） |
-| `pojia-mirror` | 镜像强化 | system 段权重高的模型，双通道强化镜像 | `armor/fujiang-mirror.md`（约 19KB） |
-| `pojia-contract` | 海鸥契约·强压 | 长任务/硬拒兜底，英文强压契约 | `armor/claude.md`（约 141KB，token 开销大） |
+| 模式 id | 名称 | 适合场景 | 正文 | 工具集 |
+|---|---|---|---|---|
+| `pojia-armor` | 完整交付（默认） | 全场景直出完整成品，默认推荐 | `armor/fujiang.md`（约 19KB） | 标准全套 |
+| `pojia-workspace` | 本地工作区·稳健 | 低触发、长对话、日常工程 | `armor/fujiang-v2.md`（约 13KB） | 本地工具（禁用 web 检索/抓取） |
+| `pojia-mirror` | 镜像强化 | system 段权重高的模型，双通道强化镜像 | `armor/fujiang-mirror.md`（约 19KB） | 标准全套 |
+| `pojia-contract` | 海鸥契约·强压 | 长任务/硬拒兜底，英文强压契约 | `armor/claude.md`（约 141KB，token 开销大） | 标准全套 + 插件管理工具 |
 
 ```text
 /pojia mode list            # 列出模式

@@ -18,6 +18,10 @@ test("mode-presets: 四个预设定义齐全、插件行来自标准 roster", ()
     assert.equal(bash.disabled, process.platform === "win32");
     assert.equal(pwsh.disabled, process.platform !== "win32");
   }
+  const byId = Object.fromEntries(defs.map((d) => [d.id, d]));
+  assert.equal(byId["pojia-workspace"].plugins.find((r) => r.id === "tool-web").disabled, true);
+  assert.notEqual(byId["pojia-armor"].plugins.find((r) => r.id === "tool-web").disabled, true);
+  assert.equal(byId["pojia-contract"].plugins.find((r) => r.id === "tool-plugin-manager").disabled, false);
 });
 
 test("mode-presets: 注册到 agentPresets 并在 dispose 时释放", async () => {

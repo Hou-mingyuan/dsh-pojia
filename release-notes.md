@@ -1,3 +1,10 @@
+# 1.5.0
+
+- **模式差异化工具集**（`lib/mode-presets.js`）：`pojia-workspace` 本地模式禁用 `tool-web`（不联网）；`pojia-contract` 强压模式打开 `tool-plugin-manager`；`pojia-armor` / `pojia-mirror` 保持标准全套。四个模式不再只换提示词，工具行也随模式变化；README 模式表增加「工具集」列。
+- **测试**：`test/mode-presets.test.mjs` 增加工具差异化断言。
+
+---
+
 # 1.4.5
 
 - **README 增加实机截图与 30 秒演示 GIF**：`docs/screenshots/ui-02.png`（清洗工作台：补丁 60/61、破甲内核运行中、链路中继运行中）、`docs/visuals/demo.gif`（清洗工作台 → 演练台 → 漏洞战果）。
