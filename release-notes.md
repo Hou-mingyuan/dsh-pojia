@@ -1,3 +1,10 @@
+# 1.4.4
+
+- **README 增加 dsh-plugin.org 收录声明**：加入「本项目授权 DSH Plugin 收录」一行（该站硬性收录条件），并补 `dsh plugin --profile desktop|web add github:superj0107/dsh-pojia` 源码安装命令。
+- **准备上架 dsh-plugin.org / dsh.so**：补齐两个插件市场的收录材料。
+
+---
+
 # 1.4.3
 
 - **预设行去掉生成机器的绝对路径**：`skill-filesystem` 的 `customSkillDirs` 是标准 roster 里 `!!js` 在 Windows 生成机上求值出的绝对路径，换机器/换系统即失效；`modePresetDefinitions()` 现在删除该字段，让宿主使用默认技能目录（与无限N代的做法一致）。

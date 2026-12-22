@@ -100,6 +100,14 @@ curl -fsSL https://raw.githubusercontent.com/superj0107/dsh-pojia/main/install.s
 
 脚本自己找 DSH home、复制插件、写 profile 依赖、跑 `pnpm install`，跑完停住给你看结果。缺 Node/pnpm 会先问一句再装，不需要 sudo。
 
+**或直接用 DSH 插件命令（源码安装）**：
+
+```sh
+dsh plugin --profile desktop add github:superj0107/dsh-pojia
+# Web：把 desktop 换成 web
+dsh plugin --profile web add github:superj0107/dsh-pojia
+```
+
 ## 30 秒自检（装完先看这三行）
 
 | 你想知道 | 打这条 | 看什么 |
@@ -407,6 +415,8 @@ Windows 与 Linux/Node 18（WSL2）都已实测通过；macOS 走 GitHub CI matr
 ## 社区
 
 本项目在 **LINUX DO** 社区发起并接受佬友反馈：[linux.do](https://linux.do)。问题、建议、使用反馈都欢迎在社区帖或仓库 issue 里提。
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
 
 ### 求个 Star ⭐
 
