@@ -96,7 +96,7 @@
 :is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-card,
 :is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page=scores] > .rt-main > .rt-pane,
 :is(.dshp-dock,.dshp-root) :is(
-  .dshp-clean-card,.dshp-clean-overview .dshp-metrics,.dshp-group,
+  .dshp-clean-card,.dshp-switchlist,.dshp-diag,.dshp-group,
   .dshp-studio-chapter > .dshp-panel,.dshp-rulelist,.dshp-skilllist,
   .dshp-studio-main .dshp-panel
 ) {
@@ -108,8 +108,7 @@
   -webkit-backdrop-filter:var(--ui-glass-blur);
 }
 /* Joined summary metrics share one glass slab with quiet inner dividers. */
-:is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page] :is(.rt-ledger-stat,.rt-settings-summary-card,.rt-skills-stat,.rt-sessions-stat),
-.dshp-studio-root .dshp-clean-overview .dshp-metric {
+:is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page] :is(.rt-ledger-stat,.rt-settings-summary-card,.rt-skills-stat,.rt-sessions-stat) {
   background:transparent;
   box-shadow:none;
   border-color:var(--ui-glass-edge);

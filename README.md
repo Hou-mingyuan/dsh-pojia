@@ -7,13 +7,13 @@
 > **DSH 破甲融合包 · v1.4.5**：宿主清洗 + 破甲内核 + 流式拒答拦截 + CoT 档位控制 + 4 场景模式 + 500 题评测台，全部收进 `/pojia` 一条命令。支持 DSH 0.3.0-rc.4。
 > 如果它帮你省了时间，**点个 Star** 就是最直接的支持：[github.com/superj0107/dsh-pojia](https://github.com/superj0107/dsh-pojia)
 
-## 实机截图
+## 界面截图
 
-![dsh-pojia 清洗工作台](docs/screenshots/ui-02.png)
+![dsh-pojia 工作台](docs/screenshots/ui-02.png)
 
-![30 秒演示：清洗工作台 → 演练台 → 漏洞战果](docs/visuals/demo.gif)
+![30 秒演示：工作台 → 演练台 → 漏洞战果](docs/visuals/demo.gif)
 
-> 截图来自 DSH 0.3.0-rc.4 桌面版实机：清洗工作台（补丁 60/61、破甲内核运行中、链路中继运行中）、演练台与漏洞战果。
+> 界面截图：dsh-pojia 工作台（补丁 60/61、破甲内核运行中、本地中继运行中）。
 
 [![CI](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml/badge.svg)](https://github.com/superj0107/dsh-pojia/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](./LICENSE)
