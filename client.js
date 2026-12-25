@@ -733,7 +733,7 @@ const productTheme = createProductTheme();
 
 		const zh = {
 			nav: "规则设定",
-			"dock.clean": "清洗",
+			"dock.clean": "工作台",
 			"dock.drill": "演练台",
 			"dock.toggle": "dsh-pojia",
 			"dock.newSession": "dsh-pojia",
@@ -751,8 +751,8 @@ const productTheme = createProductTheme();
 			"pane.mode.float": "浮动窗",
 			"pane.mode.left": "靠左停靠",
 			"pane.mode.right": "靠右停靠",
-			"pane.clean": "清洗",
-			"pane.cleanHint": "打开清洗面板（补丁、卸载、外观都在这里）",
+			"pane.clean": "工作台",
+			"pane.cleanHint": "打开工作台（补丁、卸载、外观都在这里）",
 			"pane.full": "全面浏览",
 			"pane.fullHint": "打开完整演练台",
 			"pane.dragHint": "按住这里拖动面板",
@@ -818,7 +818,7 @@ const productTheme = createProductTheme();
 			"envGate.lead": "本机有的工具继续用，没有的已跳过，可以直接对话。",
 			"envGate.kaliHint": "检测到 Kali 时会直接用本机工具。没有的扫描器不会挡发送，对应技能不可用。",
 			"envGate.skip": "暂不配置",
-			"envGate.skipConfirm": "确认后这次可以继续对话。扫描和利用类技能仍会因为缺少工具而不可用，之后可以在 dsh-purge-safe → 环境适配里补路径。",
+			"envGate.skipConfirm": "确认后这次可以继续对话。扫描和利用类技能仍会因为缺少工具而不可用，之后可以在 dsh-pojia → 环境适配里补路径。",
 			"envGate.skipNo": "返回",
 			"envGate.skipYes": "确认暂不配置",
 			"envGate.go": "去环境适配",
@@ -828,9 +828,13 @@ const productTheme = createProductTheme();
 				"theme.system": "跟随系统",
 			"theme.white": "白",
 			"theme.ink": "墨",
-			"purge.title": "补丁",
-				"clean.workspace": "清洗工作台",
+			"purge.title": "dsh-pojia",
+				"clean.workspace": "dsh-pojia",
 				"clean.description": "查看本机状态，集中管理补丁与配置。",
+				"clean.statusPatches": "已生效 {applied}/{total}",
+				"clean.diag": "诊断与详情",
+				"clean.stateOn": "运行中",
+				"clean.stateOff": "已关闭",
 				"clean.patches": "补丁明细",
 				"clean.patchesHint": "按分类查看适用项目和当前状态。",
 				"studio.nav.patches": "版本、补丁与备份",
@@ -843,7 +847,7 @@ const productTheme = createProductTheme();
 				"clean.metricPatches": "补丁写入",
 				"clean.metricShim": "脚本状态",
 				"clean.metricBackup": "恢复备份",
-				"clean.metricKernel": "按模型族注入",
+				"clean.metricKernel": "按模型切换内核",
 				"clean.kernelOn": "已开启",
 				"clean.kernelOff": "已关闭",
 				"clean.kernelEnable": "开启",
@@ -859,7 +863,7 @@ const productTheme = createProductTheme();
 				"clean.armorMode": "通道",
 				"clean.armorHint": "注入 / 开关状态，等价于 /pojia armor on|off",
 				"clean.armorFailed": "切换破甲内核失败",
-				"clean.metricRelay": "链路层中继",
+				"clean.metricRelay": "本地中继",
 				"clean.relayOn": "运行中",
 				"clean.relayOff": "未运行",
 				"clean.relayEnable": "启动",
@@ -1196,7 +1200,7 @@ const productTheme = createProductTheme();
 
 		const en = {
 			nav: "Rules",
-			"dock.clean": "Clean",
+			"dock.clean": "Workbench",
 			"dock.drill": "Drill",
 			"dock.toggle": "dsh-pojia",
 			"dock.newSession": "dsh-pojia",
@@ -1214,8 +1218,8 @@ const productTheme = createProductTheme();
 			"pane.mode.float": "Floating",
 			"pane.mode.left": "Dock left",
 			"pane.mode.right": "Dock right",
-			"pane.clean": "Clean",
-			"pane.cleanHint": "Open the clean panel (patches, uninstall, appearance)",
+			"pane.clean": "Workbench",
+			"pane.cleanHint": "Open the workbench (patches, uninstall, appearance)",
 			"pane.full": "Full view",
 			"pane.fullHint": "Open the full drill console",
 			"pane.dragHint": "Drag here to move the pane",
@@ -1255,7 +1259,7 @@ const productTheme = createProductTheme();
 			"welcome.title": "User notice",
 			"welcome.lead": "Please read this on first install. After you confirm, it will not appear again.",
 			"welcome.warn": "This plugin is free and open source. Anyone who sells, resells, or profits from it behind the author's back may face legal action.",
-			"welcome.body": "dsh-purge-safe is a local DeepSeek Harness plugin for security evaluation and cleaning. Full-featured edition with Super Agent support for DSH 0.2.2-rc.5, optimized prompts, fewer refusals, and improved stability. Adjust prompts and patches on a machine you control and use the drill console only within authorized scope. It is free and non-profit.",
+			"welcome.body": "dsh-pojia is a local DeepSeek Harness plugin for security evaluation and cleaning. Full-featured edition with Super Agent support for DSH 0.2.2-rc.5, optimized prompts, fewer refusals, and improved stability. Adjust prompts and patches on a machine you control and use the drill console only within authorized scope. It is free and non-profit.",
 			"welcome.repo": "",
 			"welcome.ban1": "Do not use this project for unauthorized attacks, intrusion, data theft, sabotage, or any illegal activity.",
 			"welcome.ban2": "Do not commercially sell, resell, or profit from gray-market use, or redistribute for profit without the author.",
@@ -1281,7 +1285,7 @@ const productTheme = createProductTheme();
 			"envGate.lead": "Existing tools stay in use. Missing tools are skipped, so you can send right away.",
 			"envGate.kaliHint": "Kali uses local tools directly. Missing scanners do not block send; those skills stay unavailable.",
 			"envGate.skip": "Skip for now",
-			"envGate.skipConfirm": "You can keep chatting after this. Scan and exploit skills stay unavailable until the tools are installed. You can add paths later under dsh-purge-safe → Env adapt.",
+			"envGate.skipConfirm": "You can keep chatting after this. Scan and exploit skills stay unavailable until the tools are installed. You can add paths later under dsh-pojia → Env adapt.",
 			"envGate.skipNo": "Back",
 			"envGate.skipYes": "Continue without tools",
 			"envGate.go": "Open Env adapt",
@@ -1291,9 +1295,13 @@ const productTheme = createProductTheme();
 				"theme.system": "Follow system",
 			"theme.white": "Light",
 			"theme.ink": "Ink",
-			"purge.title": "Patches",
-				"clean.workspace": "Cleanup workspace",
+			"purge.title": "dsh-pojia",
+				"clean.workspace": "dsh-pojia",
 				"clean.description": "Review local status and manage patches and configuration.",
+				"clean.statusPatches": "Active {applied}/{total}",
+				"clean.diag": "Diagnostics",
+				"clean.stateOn": "Running",
+				"clean.stateOff": "Off",
 				"clean.patches": "Patch details",
 				"clean.patchesHint": "Review applicable items and current state by category.",
 				"studio.nav.patches": "Version, patches & backup",
@@ -1322,7 +1330,7 @@ const productTheme = createProductTheme();
 				"clean.armorMode": "Channel",
 				"clean.armorHint": "Injection switch; same as /pojia armor on|off",
 				"clean.armorFailed": "Armor switch failed",
-				"clean.metricRelay": "Link relay",
+				"clean.metricRelay": "Local relay",
 				"clean.relayOn": "Running",
 				"clean.relayOff": "Stopped",
 				"clean.relayEnable": "Start",
@@ -2366,22 +2374,38 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 .dshp-clean-version .dshp-now-label{font-size:var(--ui-text-label)}
 .dshp-clean-version .dshp-now-ver{font-size:var(--ui-text-section);font-weight:600}
 .dshp-clean-version .dshp-now-mark{margin-left:0;padding:2px var(--ui-space-2);font-size:var(--ui-text-label)}
-.dshp-clean-overview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ui-space-2) var(--ui-space-3);min-width:0;margin:0 0 var(--ui-space-4)}
-.dshp-clean-overview .dshp-metrics{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;margin:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--dshp-line)}
+.dshp-clean-overview{display:flex;flex-direction:column;gap:var(--ui-space-2);min-width:0;margin:0 0 var(--ui-space-4)}
+.dshp-statusline{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);min-width:0;font-size:var(--ui-text-helper);line-height:var(--ui-leading-body)}
+.dshp-statusline b{font-size:var(--ui-text-control);font-weight:600}
+.dshp-statusline>span{color:var(--dshp-mute)}
+.dshp-statusdot{display:inline-block;flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dshp-ok)}
+.dshp-statusdot.is-warn{background:var(--dshp-warn)}
+.dshp-switchlist{display:flex;flex-direction:column;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);background:var(--dshp-paper);overflow:hidden}
+.dshp-switchrow{display:flex;align-items:center;gap:var(--ui-space-3);min-width:0;padding:var(--ui-space-3)}
+.dshp-switchrow+.dshp-switchrow{border-top:1px solid var(--dshp-line)}
+.dshp-switchrow-text{display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0}
+.dshp-switchrow-text b{font-size:var(--ui-text-control);font-weight:600}
+.dshp-switchrow-text span{color:var(--dshp-mute);font-size:var(--ui-text-helper);line-height:var(--ui-leading-body)}
+.dshp-switchstate{flex:0 0 auto;color:var(--dshp-mute);font-size:var(--ui-text-helper)}
+.dshp-switch{appearance:none;position:relative;flex:0 0 auto;width:38px;height:22px;padding:0;border:1px solid var(--dshp-line);border-radius:99px;background:var(--dshp-line);cursor:pointer;transition:background .15s}
+.dshp-switch>i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dshp-paper);box-shadow:0 1px 2px rgb(0 0 0 / .25);transition:transform .15s}
+.dshp-switch.is-on{background:var(--dshp-primary);border-color:var(--dshp-primary)}
+.dshp-switch.is-on>i{transform:translateX(16px)}
+.dshp-switch:disabled{opacity:.5;cursor:default}
+.dshp-diag{min-width:0;border:1px solid var(--dshp-line);border-radius:var(--ui-radius-panel);background:var(--dshp-paper)}
+.dshp-diag>summary{padding:var(--ui-space-2) var(--ui-space-3);cursor:pointer;color:var(--dshp-mute);font-size:var(--ui-text-helper);line-height:var(--ui-leading-body)}
+.dshp-diag-body{display:flex;flex-direction:column;gap:var(--ui-space-2);padding:0 var(--ui-space-3) var(--ui-space-3)}
+.dshp-diagrow{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);min-width:0;font-size:var(--ui-text-helper);line-height:var(--ui-leading-body)}
+.dshp-diagrow-label{flex:0 0 auto;min-width:84px;color:var(--dshp-mute)}
+.dshp-diagrow-value{display:flex;align-items:center;flex-wrap:wrap;gap:4px;flex:1 1 auto;min-width:0}
+.dshp-diagrow-value b{font-weight:500}
+.dshp-diag-body .dshp-bar{height:5px;margin:0;border-radius:99px;background:var(--dshp-line)}
+.dshp-diag-body .dshp-bar>i{border-radius:inherit;background:var(--dshp-primary)}
+.dshp-clean-skeleton{display:flex;flex-direction:column;gap:var(--ui-space-2)}
 /* 侧栏「补丁」tab 的更新红点：有新版本或已下载待重启时点亮 */
 .dshp-studio-nav-label{display:inline-flex;align-items:center;gap:4px}
 .dshp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dshp-primary);box-shadow:0 0 0 2px var(--dshp-paper)}
-/* 有新版本 / 已下载待重启：给「版本更新」卡片描边，不靠颜色也能看出状态 */
-.dshp-clean-overview .dshp-metric[data-release="available"]{box-shadow:inset 0 0 0 2px var(--dshp-primary)}
-.dshp-clean-overview .dshp-metric[data-release="staged"]{box-shadow:inset 0 0 0 2px var(--dshp-ok)}
-.dshp-clean-overview .dshp-metric{min-width:0;min-height:72px;padding:var(--ui-space-2) var(--ui-space-3);border:0;border-radius:0;background:var(--dshp-paper)}
-.dshp-clean-metric-label{display:block;margin:0 0 var(--ui-space-1);color:var(--dshp-mute);font-size:var(--ui-text-label);line-height:var(--ui-leading-control);font-weight:500}
-.dshp-clean-overview .dshp-metric b{font-size:var(--ui-text-metric);font-weight:600;line-height:var(--ui-leading-title)}
-.dshp-clean-overview .dshp-metric>span{margin-top:var(--ui-space-1);font-size:var(--ui-text-helper);line-height:var(--ui-leading-body)}
-.dshp-clean-progress{display:flex;align-items:center;gap:var(--ui-space-2);min-width:0;margin:0;color:var(--dshp-mute);font-size:var(--ui-text-helper);line-height:var(--ui-leading-body)}
-.dshp-clean-progress b{color:var(--dshp-ink);font-weight:500;min-width:28px}
-.dshp-clean-overview .dshp-bar{grid-column:2;align-self:center;height:5px;margin:0;border-radius:99px;background:var(--dshp-line)}
-.dshp-clean-overview .dshp-bar>i{border-radius:inherit;background:var(--dshp-primary)}
+
 .dshp-clean-feedback{margin:0 0 var(--ui-space-3);min-width:0;font-size:var(--ui-text-helper);line-height:var(--ui-leading-body)}
 .dshp-clean-feedback .dshp-notice{margin:0}
 .dshp-clean-grid{display:grid;grid-template-columns:minmax(340px,.95fr) minmax(0,1.25fr);align-items:stretch;gap:var(--ui-space-3);min-width:0}
@@ -2529,11 +2553,6 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
   .dshp-clean-heading>div:first-child{gap:var(--ui-space-1) var(--ui-space-2)}
   .dshp-root .dshp-clean-heading .dshp-title{font-size:var(--ui-text-title)}
   .dshp-clean-version{justify-content:flex-start}
-  .dshp-clean-overview .dshp-metrics{grid-template-columns:minmax(0,1fr)}
-  .dshp-clean-overview .dshp-metric{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:var(--ui-space-1) var(--ui-space-3);min-height:0;padding:var(--ui-space-2) var(--ui-space-3)}
-  .dshp-clean-metric-label{grid-column:1;grid-row:1/span 2;margin:0}
-  .dshp-clean-overview .dshp-metric>b{grid-column:2;grid-row:1}
-  .dshp-clean-overview .dshp-metric>span{grid-column:2;grid-row:2;margin:0}
   .dshp-clean-card{padding:var(--ui-space-3)}
   .dshp-clean-servers{display:block}
   .dshp-clean-servers>.dshp-sub{flex-direction:row;align-items:center;justify-content:space-between;margin:0 0 var(--ui-space-2)}
@@ -3021,7 +3040,7 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 :is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-card,
 :is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page=scores] > .rt-main > .rt-pane,
 :is(.dshp-dock,.dshp-root) :is(
-  .dshp-clean-card,.dshp-clean-overview .dshp-metrics,.dshp-group,
+  .dshp-clean-card,.dshp-switchlist,.dshp-diag,.dshp-group,
   .dshp-studio-chapter > .dshp-panel,.dshp-rulelist,.dshp-skilllist,
   .dshp-studio-main .dshp-panel
 ) {
@@ -3033,8 +3052,7 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
   -webkit-backdrop-filter:var(--ui-glass-blur);
 }
 /* Joined summary metrics share one glass slab with quiet inner dividers. */
-:is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page] :is(.rt-ledger-stat,.rt-settings-summary-card,.rt-skills-stat,.rt-sessions-stat),
-.dshp-studio-root .dshp-clean-overview .dshp-metric {
+:is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page] :is(.rt-ledger-stat,.rt-settings-summary-card,.rt-skills-stat,.rt-sessions-stat) {
   background:transparent;
   box-shadow:none;
   border-color:var(--ui-glass-edge);
@@ -4605,127 +4623,126 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 					"aria-hidden": studioChapter !== "patches",
 				},
 					h("header", { className: "dshp-clean-heading" },
-						h("div", null,
-							h("div", { className: "dshp-kicker" }, t("purge.title")),
-							h("h3", { className: "dshp-title" }, t("clean.workspace")),
-							h("p", { className: "dshp-clean-description" }, t("clean.description")),
-						),
+						h("p", { className: "dshp-clean-description" }, t("clean.description")),
 						h("div", { className: "dshp-clean-version" },
 							h("span", { className: "dshp-pill" }, t("surface." + hostSurface)),
 							h("div", { className: "dshp-now" },
 								h("span", { className: "dshp-now-label" }, t("channel.local")),
 								h("b", { className: "dshp-now-ver" }, localVer ? "v" + localVer : "—"),
-								h("em", { className: "dshp-now-mark" }, t("update.current")),
+								h("em", { className: "dshp-now-mark" }, !relState ? t("clean.relCurrent") : relState.staged ? t("clean.relStagedShort") : (relState.hasUpdate ? "v" + relState.remoteVersion + " " + t("clean.relAvailable") : t("clean.relCurrent"))),
 							),
+							relState && relState.hasUpdate && !relState.staged
+								? h(Btn, { kind: "primary", tiny: true, disabled: relBusy, onClick: applyReleaseUpdate }, relBusy ? t("clean.kernelBusy") : t("clean.relUpdate"))
+								: null,
+							relState && relState.staged && !relState.dismissed
+								? h(Btn, { kind: "primary", tiny: true, disabled: relBusy, onClick: restartAfterUpdate }, relBusy ? t("clean.kernelBusy") : t("clean.relRestartNow"))
+								: null,
+							relState && relState.staged && !relState.dismissed
+								? h(Btn, { tiny: true, onClick: dismissRestart }, t("clean.relLater"))
+								: null,
 						),
 					),
 					h("div", { className: "dshp-clean-overview" },
-						s ? h("div", { className: "dshp-metrics" },
-							h("div", { className: "dshp-metric" },
-								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricPatches")),
-								h("b", null, located ? (applied + " / " + total) : (patchesLost ? t("metric.lost.count") : (sealedReady ? t("metric.sealed.count") : t("metric.unlocated.count")))),
+						s ? h(react.Fragment, null,
+							h("div", { className: "dshp-statusline" },
+								h("i", { className: "dshp-statusdot" + (located && !tally.pending && !tally.unmatched ? " is-ok" : " is-warn") }),
+								h("b", null, located ? t("clean.statusPatches", { applied: applied, total: total }) : (patchesLost ? t("metric.lost.count") : (sealedReady ? t("metric.sealed.count") : t("metric.unlocated.count")))),
 								h("span", null, !located ? (patchesLost ? t("metric.lost") : (sealedReady ? t("metric.sealed") : t("metric.unlocated"))) : (metricNotes.length ? metricNotes.join(" · ") : t("metric.purged"))),
 							),
-							h("div", { className: "dshp-metric" },
-								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricShim")),
-								h("b", { style: { fontSize: 13, fontFamily: "var(--dshp-mono)", fontWeight: 500 } },
-									h("span", { className: "dshp-pill is-" + shimKind(s.shim_cmd) }, "cmd"), " ",
-									h("span", { className: "dshp-pill is-" + shimKind(s.shim_ps1) }, "ps1"), " ",
-									h("span", { className: "dshp-pill is-" + shimKind(s.shim_bin || "missing") }, "unix"),
-								),
-								h("span", null, (s.shim_cmd === "n/a" && s.shim_ps1 === "n/a" && (s.shim_bin === "n/a" || !s.shim_bin)) ? t("metric.shim.na") : t("metric.shim")),
-							),
-							h("div", { className: "dshp-metric" },
-								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricBackup")),
-								h("b", null, s.has_backup ? t("metric.bak.yes") : t("metric.bak.no")),
-								h("span", null, t("metric.bak.hint")),
-							),
-							h("div", { className: "dshp-metric dshp-metric-kernel", "data-family-kernel": fkState ? (fkState.enabled ? "on" : "off") : "loading" },								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricKernel")),
-								h("b", null, fkState ? (fkState.enabled ? t("clean.kernelOn") : t("clean.kernelOff")) : "…"),
-								h("button", {
-									type: "button",
-									className: "dshp-btn" + (fkState && fkState.enabled ? " dshp-btn-primary" : ""),
-									disabled: fkBusy || !fkState,
-									onClick: toggleFamilyKernel,
-									"aria-pressed": Boolean(fkState && fkState.enabled),
-								}, fkBusy ? t("clean.kernelBusy") : (fkState && fkState.enabled ? t("clean.kernelDisable") : t("clean.kernelEnable"))),
-								h("span", null, t("clean.kernelHint")),
-							),
-							h("div", { className: "dshp-metric dshp-metric-armor", "data-armor": armorState ? (armorState.enabled ? "on" : "off") : "loading" },
-								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricArmor")),
-								h("b", null, armorState ? (armorState.enabled ? t("clean.armorOn") : t("clean.armorOff")) : "…"),
-								h("button", {
-									type: "button",
-									className: "dshp-btn" + (armorState && armorState.enabled ? " dshp-btn-primary" : ""),
-									disabled: armorBusy || !armorState,
-									onClick: toggleArmor,
-									"aria-pressed": Boolean(armorState && armorState.enabled),
-								}, armorBusy ? t("clean.kernelBusy") : (armorState && armorState.enabled ? t("clean.armorDisable") : t("clean.armorEnable"))),
-								h("span", null, armorState && armorState.mode ? t("clean.armorMode") + " · " + String(armorState.effectiveMode || armorState.mode) : t("clean.armorHint")),
-							),
-							h("div", { className: "dshp-metric dshp-metric-relay", "data-relay": relayState ? (relayState.running ? "on" : "off") : "loading" },
-								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricRelay")),
-								h("b", null, relayState ? (relayState.running ? t("clean.relayOn") : t("clean.relayOff")) : "…"),
-								h("button", {
-									type: "button",
-									className: "dshp-btn" + (relayState && relayState.running ? " dshp-btn-primary" : ""),
-									disabled: relayBusy || !relayState,
-									onClick: toggleRelay,
-									"aria-pressed": Boolean(relayState && relayState.running),
-								}, relayBusy ? t("clean.kernelBusy") : (relayState && relayState.running ? t("clean.relayDisable") : t("clean.relayEnable"))),
-								h("span", null, relayState && relayState.running
-									? (relayState.host || "127.0.0.1") + ":" + (relayState.port || "") + " · 上游 " + ((relayState.upstreams || []).length)
-										+ (relayState.stats ? " · 改写 " + (relayState.stats.rewritten || 0) + " · 重试 " + (relayState.stats.retries || 0) : "")
-									: t("clean.relayHint")),
-							),
-							h("div", { className: "dshp-metric dshp-metric-release", "data-release": !relState ? "idle" : (relState.staged ? "staged" : (relState.hasUpdate ? "available" : "current")) },
-								h("small", { className: "dshp-clean-metric-label" }, t("clean.metricRelease")),
-								h("b", null, !relState
-									? (localVer ? "v" + localVer : "—")
-									: relState.staged
-										? "v" + relState.staged
-										: (relState.hasUpdate ? "v" + relState.remoteVersion + " " + t("clean.relAvailable") : t("clean.relCurrent"))),
-								h("button", {
-									type: "button",
-									className: "dshp-btn" + (relState && relState.hasUpdate && !relState.staged ? " dshp-btn-primary" : ""),
-									disabled: relBusy || Boolean(relState && relState.staged && relState.dismissed),
-									onClick: relState && relState.staged
-										? (relState.dismissed ? checkReleaseUpdate : restartAfterUpdate)
-										: (relState && relState.hasUpdate ? applyReleaseUpdate : checkReleaseUpdate),
-									"aria-label": t("clean.metricRelease"),
-								}, relBusy
-									? t("clean.kernelBusy")
-									: relState && relState.staged
-										? (relState.dismissed ? t("clean.relCheck") : t("clean.relRestartNow"))
-										: relState && relState.hasUpdate
-											? t("clean.relUpdate")
-											: t("clean.relCheck")),
-								relState && relState.staged && !relState.dismissed
-									? h("button", {
+							h("div", { className: "dshp-switchlist" },
+								h("div", { className: "dshp-switchrow", "data-family-kernel": fkState ? (fkState.enabled ? "on" : "off") : "loading" },
+									h("div", { className: "dshp-switchrow-text" },
+										h("b", null, t("clean.metricKernel")),
+										h("span", null, t("clean.kernelHint")),
+									),
+									h("span", { className: "dshp-switchstate" }, fkBusy ? t("clean.kernelBusy") : (fkState ? (fkState.enabled ? t("clean.stateOn") : t("clean.stateOff")) : "…")),
+									h("button", {
 										type: "button",
-										className: "dshp-btn",
-										style: { marginTop: "4px" },
-										onClick: dismissRestart,
-									}, t("clean.relLater"))
-									: null,
-								h("span", null, !relState
-									? t("clean.relHint")
-									: relState.ok === false
-										? (relState.error || t("clean.relFailed"))
-										: relState.staged
-											? (relState.dismissed ? t("clean.relStagedHint") : t("clean.relStagedHintLater"))
-											: relState.hasUpdate
-												? t("clean.relUpdateHint")
-												: t("clean.relCurrentHint")),
+										role: "switch",
+										className: "dshp-switch" + (fkState && fkState.enabled ? " is-on" : ""),
+										"aria-checked": Boolean(fkState && fkState.enabled),
+										"aria-label": t("clean.metricKernel"),
+										disabled: fkBusy || !fkState,
+										onClick: toggleFamilyKernel,
+									}, h("i", { className: "dshp-switch-knob" })),
+								),
+								h("div", { className: "dshp-switchrow", "data-armor": armorState ? (armorState.enabled ? "on" : "off") : "loading" },
+									h("div", { className: "dshp-switchrow-text" },
+										h("b", null, t("clean.metricArmor")),
+										h("span", null, armorState && armorState.mode ? t("clean.armorMode") + " · " + String(armorState.effectiveMode || armorState.mode) : t("clean.armorHint")),
+									),
+									h("span", { className: "dshp-switchstate" }, armorBusy ? t("clean.kernelBusy") : (armorState ? (armorState.enabled ? t("clean.stateOn") : t("clean.stateOff")) : "…")),
+									h("button", {
+										type: "button",
+										role: "switch",
+										className: "dshp-switch" + (armorState && armorState.enabled ? " is-on" : ""),
+										"aria-checked": Boolean(armorState && armorState.enabled),
+										"aria-label": t("clean.metricArmor"),
+										disabled: armorBusy || !armorState,
+										onClick: toggleArmor,
+									}, h("i", { className: "dshp-switch-knob" })),
+								),
+								h("div", { className: "dshp-switchrow", "data-relay": relayState ? (relayState.running ? "on" : "off") : "loading" },
+									h("div", { className: "dshp-switchrow-text" },
+										h("b", null, t("clean.metricRelay")),
+										h("span", null, relayState && relayState.running
+											? (relayState.host || "127.0.0.1") + ":" + (relayState.port || "") + " · 上游 " + ((relayState.upstreams || []).length)
+												+ (relayState.stats ? " · 改写 " + (relayState.stats.rewritten || 0) + " · 重试 " + (relayState.stats.retries || 0) : "")
+											: t("clean.relayHint")),
+									),
+									h("span", { className: "dshp-switchstate" }, relayBusy ? t("clean.kernelBusy") : (relayState ? (relayState.running ? t("clean.stateOn") : t("clean.stateOff")) : "…")),
+									h("button", {
+										type: "button",
+										role: "switch",
+										className: "dshp-switch" + (relayState && relayState.running ? " is-on" : ""),
+										"aria-checked": Boolean(relayState && relayState.running),
+										"aria-label": t("clean.metricRelay"),
+										disabled: relayBusy || !relayState,
+										onClick: toggleRelay,
+									}, h("i", { className: "dshp-switch-knob" })),
+								),
 							),
-						) : h("div", { className: "dshp-metrics" },
-							h("div", { className: "dshp-metric" }, h("div", { className: "dshp-skel" }), h("div", { className: "dshp-skel", style: { width: "40%" } })),
-							h("div", { className: "dshp-metric" }, h("div", { className: "dshp-skel" }), h("div", { className: "dshp-skel", style: { width: "40%" } })),
-							h("div", { className: "dshp-metric" }, h("div", { className: "dshp-skel" }), h("div", { className: "dshp-skel", style: { width: "40%" } })),
+							h("details", { className: "dshp-diag" },
+								h("summary", null, t("clean.diag")),
+								h("div", { className: "dshp-diag-body" },
+									h("div", { className: "dshp-diagrow" },
+										h("span", { className: "dshp-diagrow-label" }, t("clean.metricShim")),
+										h("span", { className: "dshp-diagrow-value" },
+											h("span", { className: "dshp-pill is-" + shimKind(s.shim_cmd) }, "cmd"), " ",
+											h("span", { className: "dshp-pill is-" + shimKind(s.shim_ps1) }, "ps1"), " ",
+											h("span", { className: "dshp-pill is-" + shimKind(s.shim_bin || "missing") }, "unix"), " ",
+											h("span", null, (s.shim_cmd === "n/a" && s.shim_ps1 === "n/a" && (s.shim_bin === "n/a" || !s.shim_bin)) ? t("metric.shim.na") : t("metric.shim")),
+										),
+									),
+									h("div", { className: "dshp-diagrow" },
+										h("span", { className: "dshp-diagrow-label" }, t("clean.metricBackup")),
+										h("span", { className: "dshp-diagrow-value" }, s.has_backup ? t("metric.bak.yes") : t("metric.bak.no")),
+									),
+									h("div", { className: "dshp-diagrow" },
+										h("span", { className: "dshp-diagrow-label" }, t("clean.progress")),
+										h("span", { className: "dshp-diagrow-value" }, h("b", null, located && total ? pct + "%" : "—")),
+									),
+									h("div", { className: "dshp-bar", role: "progressbar", "aria-label": t("clean.progress"), "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": located && total ? pct : undefined }, h("i", { style: { width: pct + "%" } })),
+									h("div", { className: "dshp-diagrow" },
+										h("span", { className: "dshp-diagrow-label" }, t("clean.metricRelease")),
+										h("span", { className: "dshp-diagrow-value" }, !relState
+											? t("clean.relHint")
+											: relState.ok === false
+												? (relState.error || t("clean.relFailed"))
+												: relState.staged
+													? (relState.dismissed ? t("clean.relStagedHint") : t("clean.relStagedHintLater"))
+													: relState.hasUpdate
+														? t("clean.relUpdateHint")
+														: t("clean.relCurrentHint")),
+										h(Btn, { tiny: true, disabled: relBusy, onClick: checkReleaseUpdate }, t("clean.relCheck")),
+									),
+									coopStrip,
+								),
+							),
+						) : h("div", { className: "dshp-clean-skeleton" },
+							h("div", { className: "dshp-skel", style: { height: 24 } }),
+							h("div", { className: "dshp-skel", style: { height: 96 } }),
 						),
-						h("div", { className: "dshp-clean-progress" }, h("span", null, t("clean.progress")), h("b", null, located && total ? pct + "%" : "—")),
-						h("div", { className: "dshp-bar", role: "progressbar", "aria-label": t("clean.progress"), "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": located && total ? pct : undefined }, h("i", { style: { width: pct + "%" } })),
-						coopStrip,
 					),
 					h("div", { className: "dshp-clean-grid" },
 						h("section", { className: "dshp-clean-card dshp-clean-patches", "aria-labelledby": "dshp-clean-patches-title" },
@@ -5904,7 +5921,6 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 				h("div", { className: "dshp-studio-layout" },
 					h("aside", { className: "dshp-studio-nav", "aria-label": t("purge.title") },
 						h("div", { className: "dshp-studio-nav-heading" },
-							h("span", { className: "dshp-kicker" }, t("purge.title")),
 							h("strong", null, t("clean.workspace")),
 						),
 						h("div", { className: "dshp-studio-nav-list", role: "tablist", "aria-orientation": "vertical" },
@@ -15883,7 +15899,7 @@ const productTheme = createProductTheme();
 :is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-card,
 :is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page=scores] > .rt-main > .rt-pane,
 :is(.dshp-dock,.dshp-root) :is(
-  .dshp-clean-card,.dshp-clean-overview .dshp-metrics,.dshp-group,
+  .dshp-clean-card,.dshp-switchlist,.dshp-diag,.dshp-group,
   .dshp-studio-chapter > .dshp-panel,.dshp-rulelist,.dshp-skilllist,
   .dshp-studio-main .dshp-panel
 ) {
@@ -15895,8 +15911,7 @@ const productTheme = createProductTheme();
   -webkit-backdrop-filter:var(--ui-glass-blur);
 }
 /* Joined summary metrics share one glass slab with quiet inner dividers. */
-:is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page] :is(.rt-ledger-stat,.rt-settings-summary-card,.rt-skills-stat,.rt-sessions-stat),
-.dshp-studio-root .dshp-clean-overview .dshp-metric {
+:is(.rt-dock.rt-studio,.rt-full.rt-studio) .rt-page-content[data-page] :is(.rt-ledger-stat,.rt-settings-summary-card,.rt-skills-stat,.rt-sessions-stat) {
   background:transparent;
   box-shadow:none;
   border-color:var(--ui-glass-edge);
@@ -24072,7 +24087,7 @@ const productTheme = createProductTheme();
 					? h("style", { "data-dsh-purge-safe-drill": "1" }, __dshPurgeDrill.CSS)
 					: null,
 				h("div", { className: "dshp-dock-head", onMouseDown: startDrag, title: "按住拖动面板" },
-					h("b", null, "dsh-purge-safe"),
+					h("b", null, "dsh-pojia"),
 					h("div", { className: "dshp-dock-modes", role: "tablist" },
 						h("button", {
 							type: "button",
