@@ -32,8 +32,8 @@ test("cot-guard: normalizeCotMode", () => {
   assert.equal(normalizeCotMode("low"), "low");
   assert.equal(normalizeCotMode("AUTO"), "auto");
   assert.equal(normalizeCotMode("off"), "off");
-  assert.equal(normalizeCotMode("garbage"), "low");
-  assert.equal(normalizeCotMode(undefined), "low");
+  assert.equal(normalizeCotMode("garbage"), "auto");
+  assert.equal(normalizeCotMode(undefined), "auto");
 });
 
 test("cot-guard: 首轮 high → low；用户手切后放手不再拉回", () => {
@@ -88,7 +88,7 @@ test("cot-guard: floorMaxTokens 只抬不降", () => {
 test("guard-toggles: 默认值、落盘与归一化", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pojia-toggles-"));
   const def = readToggles(home);
-  assert.equal(def.cot, "low");
+  assert.equal(def.cot, "auto");
   assert.equal(def.maxTokensFloor, 32768);
   assert.equal(def.streamGuard, true);
   assert.equal(def.streamRetries, 2);
@@ -99,6 +99,6 @@ test("guard-toggles: 默认值、落盘与归一化", () => {
   assert.ok(fs.existsSync(togglesPath(home)));
   const back = readToggles(home);
   assert.equal(back.cot, "off");
-  assert.equal(normalizeToggles({ cot: "weird" }).cot, "low");
+  assert.equal(normalizeToggles({ cot: "weird" }).cot, "auto");
   fs.rmSync(home, { recursive: true, force: true });
 });
