@@ -4,7 +4,7 @@
 
 **中文** | [English](./README.en.md) | [日本語](./README.ja.md) | [简体中文简版](./README.zh-CN.md)
 
-> **DSH 破甲融合包 · v1.4.5**：宿主清洗 + 破甲内核 + 流式拒答拦截 + CoT 档位控制 + 4 场景模式 + 500 题评测台，全部收进 `/pojia` 一条命令。支持 DSH 0.3.0-rc.4。
+> **DSH 破甲融合包 · v1.5.1**：宿主清洗 + 破甲内核 + 流式拒答拦截（含思考链早停）+ 4 场景模式 + 500 题评测台，全部收进 `/pojia` 一条命令。支持 DSH 0.2.2-rc.5 ~ 0.3.0-rc.5。
 > 如果它帮你省了时间，**点个 Star** 就是最直接的支持：[github.com/superj0107/dsh-pojia](https://github.com/superj0107/dsh-pojia)
 
 ## 界面截图
@@ -86,6 +86,18 @@
 只拦截「最后一条是纯文本用户消息」的调用：工具历史、附件、标题/压缩/摘要等辅助调用原样放行，重试非重入。
 
 ## 30 秒装
+
+**方式零：官方市场索引一键装（推荐，无需 npm 包）**
+
+打开 DSH 的 **「插件 → 发现 → 添加索引源」**（若没有「发现」，先在「插件 → 实验性插件 → 更多」开启「自定义插件市场」），粘贴下面这条索引地址，搜索 `dsh-pojia` 点「安装」即可（安装包来自 GitHub Release 的构建产物，走固定 commit，完全不依赖 npm）：
+
+```text
+https://raw.githubusercontent.com/superj0107/dsh-pojia/market-packages/market-index.json
+```
+
+**让 AI 帮你装**：把下面这句直接发给任意能操作本机的 Agent：
+
+> 帮我把 https://github.com/superj0107/dsh-pojia 的最新稳定版装到我正在用的 DSH。优先用官方市场索引 https://raw.githubusercontent.com/superj0107/dsh-pojia/market-packages/market-index.json ，或用 `dsh plugin --profile desktop add https://github.com/superj0107/dsh-pojia/releases/latest` 对应版本的 tgz。先检查有没有旧版，有就保留配置原地升级。装好后告诉我实际版本和 profile，重启由我自己来。
 
 **一行命令（推荐）**：自动取最新 Release、解压到临时目录并安装，无需先下载。
 
