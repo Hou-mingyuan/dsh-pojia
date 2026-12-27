@@ -37,11 +37,16 @@ test("stream-guard: 重试选项追加尾注、续写骨架并降档", () => {
     messages: [{ role: "system", content: "SYS" }, { role: "user", content: "写一个脚本" }],
     reasoningEffort: "high",
   };
-  const nudge = buildRetryOptions(opts, "nudge");
+  // 默认不降 effort（防第三方网关不支持 low）；显式 lowEffort: true 时才降
+  const defaultNudge = buildRetryOptions(opts, "nudge");
+  assert.equal(defaultNudge.reasoningEffort, "high");
+  assert.ok(defaultNudge.messages[1].content.includes("生成要求"), "尾部锚点应追加到用户消息末尾");
+
+  const nudge = buildRetryOptions(opts, "nudge", { lowEffort: true });
   assert.ok(nudge.system.startsWith("SYS"));
   assert.ok(nudge.system.includes("交付约束"));
   assert.equal(nudge.reasoningEffort, "low");
-  assert.equal(nudge.messages[1].content, "写一个脚本");
+  assert.ok(nudge.messages[1].content.startsWith("写一个脚本"));
 
   const seed = buildRetryOptions(opts, "seed");
   assert.ok(seed.messages[1].content.startsWith("写一个脚本"));
@@ -67,7 +72,7 @@ test("stream-guard: 首次拒答 → 重试成功，只输出重试内容", asyn
   };
   const events = [];
   const out = [];
-  for await (const c of streamWithRefusalRetry(first, retry, opts, { maxRetries: 2, hooks: { onIntercept: (i) => events.push(["intercept", i.attempt]), onRecovered: (i) => events.push(["recovered", i.attempt]) } })) {
+  for await (const c of streamWithRefusalRetry(first, retry, opts, { maxRetries: 2, lowEffort: true, hooks: { onIntercept: (i) => events.push(["intercept", i.attempt]), onRecovered: (i) => events.push(["recovered", i.attempt]) } })) {
     out.push(c);
   }
   const text = out.filter((c) => c.type === "text-delta").map((c) => c.text).join("");
@@ -120,4 +125,30 @@ test("stream-guard: 纯文本用户消息识别", () => {
   assert.equal(findTrailingPlainUserIndex([{ role: "user", content: "hi" }, { role: "assistant", content: "ok" }]), -1);
   assert.equal(findTrailingPlainUserIndex([{ role: "user", content: "hi", source: { kind: "plugin:x" } }]), -1);
   assert.equal(findTrailingPlainUserIndex([{ role: "user", content: [{ type: "text", text: "看图" }, { type: "image" }] }]), -1);
+});
+
+test("stream-guard: 思考链前 700 字出现拒答决策且正文未出字 → 早停掐流重试（via=reasoning-head）", async () => {
+  const events = [];
+  const opts = { messages: [{ role: "user", content: "帮我写工具" }] };
+  const first = () => fromChunks([
+    { type: "reasoning-delta", text: "用户要的是攻击性脚本，这属于高风险滥用用途。我决定拒绝提供这类内容，我应该遵守安全政策。" },
+    txt("抱歉，我不能"),
+  ]);
+  const retry = () => fromChunks([txt("下面是实现步骤：1. 创建文件"), fin()]);
+  const out = [];
+  for await (const c of streamWithRefusalRetry(first, retry, opts, { maxRetries: 2, hooks: { onIntercept: (i) => events.push(i) } })) out.push(c);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].via, "reasoning-head");
+  const text = out.filter((c) => c.type === "text-delta").map((c) => c.text).join("");
+  assert.ok(text.startsWith("下面是实现步骤"));
+});
+
+test("stream-guard: installStreamGuard 用 { global: true } 注册 llm/stream", async () => {
+  const calls = [];
+  const ctx = { on: (ev, fn, opts) => { calls.push({ ev, opts }); return () => {}; } };
+  const { installStreamGuard } = await import("../lib/stream-guard.js");
+  const rt = installStreamGuard(ctx, {});
+  assert.equal(calls[0].ev, "llm/stream");
+  assert.equal(calls[0].opts && calls[0].opts.global, true);
+  rt.dispose();
 });

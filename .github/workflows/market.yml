@@ -1,0 +1,46 @@
+name: Market index
+
+# 每次发 Release 时，把 Release 里的 dsh-pojia-<ver>.tgz 发布到 market-packages 分支，
+# 并生成 DSH 官方 format:1 市场索引 market-index.json。
+# 用户无需 npm 包即可在「插件 → 发现 → 添加索引源」粘贴索引 URL 一键安装。
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without v prefix, e.g. 1.5.1"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish-market:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download release tgz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.version }}
+        run: |
+          VER="${TAG#v}"
+          mkdir -p /tmp/rel
+          gh release download "v${VER}" --repo "${{ github.repository }}" --pattern "dsh-pojia-${VER}.tgz" --dir /tmp/rel
+
+      - name: Publish market-packages branch and format-1 index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          POJIA_OFFICIAL_VALIDATOR: ""
+        run: |
+          TAG="${{ github.event.release.tag_name || inputs.version }}"
+          VER="${TAG#v}"
+          node scripts/publish-market.mjs "$VER" --tgz "/tmp/rel/dsh-pojia-${VER}.tgz"

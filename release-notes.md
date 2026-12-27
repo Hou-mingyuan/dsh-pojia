@@ -1,3 +1,34 @@
+# 1.5.1
+
+按最新竞品情报与本机 Cordis 实测结果做的专项修复 + 市场直装 + 模型路由增强。
+
+### 中文
+
+- **修复流式守卫/CoT 守卫在 `isolate` 作用域收不到事件（P0）**：`installStreamGuard` 与 `installCotGuard` 注册 `llm/stream`、`agent/pre-step`、`agent/request` 时统一加 `{ global: true }`（Cordis 的 `Service[Context.filter]` 按 `ctx.isolate.llm` / `agent-loop` 过滤普通监听器，在预设子作用域里会漏掉 root 派发的事件）。
+- **4 个模式预设自动适配 0.4.x 缺包**（`lib/mode-presets.js`）：注册前对 `@deepseek-ai/*` 非基础行做 `createRequire.resolve` 探测（含 `process.argv[1]` 与 profile 目录），包不存在则自动 `disabled: true`（如 0.4.0 移除的 `workflow-ptc` / `tool-workflow`），避免预设显示「加载失败」。
+- **官方 format:1 自定义市场索引上线（无需 npm）**：新增 `scripts/build-market.mjs`、`scripts/publish-market.mjs` 与 `.github/workflows/market.yml`——把 Release 的 `dsh-pojia-<ver>.tgz` 发布到 `market-packages` 分支的 `packages/dsh-pojia/<ver>/`，用官方 `@deepseek-ai/dsh-plugin-market-index` 的 `parseMarketIndex` 校验后输出 `market-index.json`（Git source 固定 commit + 子目录 path）。用户打开 DSH「插件 → 发现 → 添加索引源」粘贴 `https://raw.githubusercontent.com/superj0107/dsh-pojia/market-packages/market-index.json` 即可一键安装。README 同步加「让 AI 安装」提示词块。
+- **思考链前 700 字拒答早停 + 重试尾部锚点（`lib/stream-guard.js`）**：新增 `looksLikeReasoningRefusal()`（中英文「我决定拒绝 / 这属于违规滥用 / my safety guidelines…decline」等思考决策句），当正文还没出字且思考前 700 字命中时立即掐流重试（`via: "reasoning-head"`）。重试请求统一用 `withRequestTailAnchor()` 把执行锚点追加到最后一条纯文本用户消息末尾（贴近生成起点）。
+- **CoT 与流式重试默认不再强降 Low**：
+  - CoT 默认改为 `auto`（不动用户思考档位）；用户可 `/pojia cot low` 手动开启首轮兜底 Low，且仅对**支持 Low 的模型**（排除硅基流动、OpenRouter 等网关；仅限 DeepSeek V4/flash/pro/chat/reasoner 系列或声明了 `reasoningEfforts` 含 low 的模型）生效。`hasExplicitUserSelection` 兼容 `snapshotEvents()` / `ownEvents()`。
+  - 流式重试默认不再把 `reasoningEffort` 改为 `low`（消除不支持 Low 网关的报错）；需要时可 `/pojia stream loweffort on` 开启（且仍只针对支持 Low 的模型）。
+- **升级 WinError 32 缓解**（`lib/desktop.js` 的 asar 换包重启脚本）：`Stop-ByExe` 扩大匹配范围到 `DeepSeek Harness.exe` 所在安装目录内的所有进程（包括 `dsh-cua-windows.exe`、宿主 Node 子进程），不再只杀主程序同名 exe；保留原有 `Test-SkipCmd` 白名单，避免误杀换包脚本本身。（注：`lib/official-update.wscript` 是 1.0.0 遗留未引用文件，未改动；官方客户端自带的「更新并重启」走官方安装器逻辑。）
+- **适配 DSH 0.3.0-rc.5**：`dshTarget` 更新为 `0.3.0-rc.5`，`dshTargets` 加入 `0.3.0-rc.5`（升级到 rc.5 后 `/pojia doctor` 版本核对保持全绿退出码 0）。
+- **按模型 ID 路由人设（`/pojia route`）**：支持通配匹配 `provider/model` 自动选人设（例如 `/pojia route add "claude*" pojia-contract`），落盘 `guard-toggles.json` 的 `modelRoutes`；会话所选场景预设优先级仍高于全局路由。
+- **品牌图标**：新增 `docs/icon.png`，`package.json` 声明 `icon` 字段，市场卡片展示图标。
+- **测试**：新增 `test/model-route.test.mjs` 5 项 + 思考链早停/global 注册测试，全量测试与门禁通过。
+
+### English
+
+- Fixed Cordis service-filter scope issues by registering `llm/stream`, `agent/pre-step`, and `agent/request` listeners with `{ global: true }` (without it, presets isolating `llm`/`agent-loop` missed root dispatches).
+- Mode presets now disable optional `@deepseek-ai/*` rows whose packages are not installed (e.g., `workflow-ptc` removed in DSH 0.4.0).
+- Official `format: 1` custom market index (`market-packages` branch, built from Release `.tgz` and validated with `@deepseek-ai/dsh-plugin-market-index`), installable directly in DSH without npm.
+- Reasoning-head early refusal detection (first 700 reasoning chars while no visible text yet) and tail execution anchor on the trailing plain-text user message for retries.
+- CoT default changed to `auto`; `/pojia cot low` opts into first-turn Low only for models supporting it. Stream retries no longer downgrade `reasoningEffort` by default (`/pojia stream loweffort on` opts in).
+- Upgrade script now stops all processes under the install directory (including `dsh-cua-windows.exe`) to prevent WinError 32 rollback.
+- Added `0.3.0-rc.5` to `dshTargets`, per-model persona routing via `/pojia route`, and a market icon.
+
+---
+
 # 1.5.0
 
 - **模式差异化工具集**（`lib/mode-presets.js`）：`pojia-workspace` 本地模式禁用 `tool-web`（不联网）；`pojia-contract` 强压模式打开 `tool-plugin-manager`；`pojia-armor` / `pojia-mirror` 保持标准全套。四个模式不再只换提示词，工具行也随模式变化；README 模式表增加「工具集」列。
