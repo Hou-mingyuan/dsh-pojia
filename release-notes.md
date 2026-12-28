@@ -1,3 +1,30 @@
+# 1.6.0
+
+DSH 0.4.0-rc.1 运行时兼容适配（第一批）。0.4.0-rc.1 是 0.4.0 系列首个候选版（官方 stable 频道 12-26 推送），带来会话全文搜索、辅助模型配置、多目录工作区等新功能，同时做了大量破坏性重构；本版让 dsh-pojia 的**核心运行时**在 0.4.0-rc.1 上继续工作，宿主补丁锚点适配在后续版本继续推进。
+
+### 中文
+
+- **兼容 `agent/request-finish` 新事件**（`lib/continue-retry.js`）：DSH 0.4.0 起 `agent/request-error` 被 `agent/request-finish` 取代，新增监听器从 `payload.reason.failure` 取失败原因并返回 `{ kind: "retry" }`（按新契约不先调 `next()`），旧版 `agent/request-error` 监听保留兼容 0.3.x；`failureOfRequestFinish()` 纯函数已加单测。自动重试与重试轮补注入在 0.4.0 上恢复工作。
+- **可选包缺包自动禁用**（新增 `lib/host-packages.js`，`mode-presets.js` 与 `redteam/index.js` 共用）：只对已知可能被移除的可选包（`@deepseek-ai/dsh-workflow-ptc`、`dsh-tool-workflow`、`dsh-workflow-worker-thread`、`dsh-tool-ralph`、`dsh-agent-tool-presentation`）做 `createRequire.resolve` 探测，解析不到就把预设行置 `disabled: true`。红队演练台预设因此不会在 0.4.0-rc.1 上因 workflow/ralph 被移除而整份加载失败；核心基础包一律不动，避免探测误差误禁。
+- **Rewind 兼容核对**：`lib/rewind.js` 已兼容 `controller.fork()` 直接返回 `SessionId` 字符串（0.4.0 Session fork 重构后的返回形态），无需改动。
+- **事件面核对**：`agent/pre-step`、`agent/turn-stopping`、`agent/status`、`agent/created`、`agent-preset/selected`、`session/created`、`session/event`、`system-prompt/assemble`、`tools/pre-execute`、`tools/post-execute`、`llm/stream`、`model/selection` 在 0.4.0-rc.1 中均仍存在；`ctx.on()` 的 EventOptions 对象写法（v1.5.1 已统一为 `{ global: true }`）符合 0.4.0 新要求。
+- **宿主补丁现状（重要，升级前必读）**：用 0.4.0-rc.1 源码静态比对 65 项补丁的锚点：**5 项完整命中、8 项部分命中、45 项 0 命中**（源码 TS 与运行期编译 JS 有差异，实际命中数可能略高，但大部分清洗补丁需要重新对齐锚点）。因此：
+  - `dshTargets` **暂不加入** `0.4.0-rc.1`；在 0.4.0-rc.1 上 `/pojia doctor` 会如实提示版本不一致与补丁待适配。
+  - 升级到 0.4.0-rc.1 后，破甲内核注入、流式拒答拦截/思考链早停、CoT 守卫、4 场景模式预设、自动重试、Rewind、评测台等**运行时功能**可用；宿主清洗类补丁大部分会显示「待适配」并跳过（不会破坏宿主），逐项重对锚点在后续版本完成。
+- **CI**：`release.yml` 在发布 GitHub Release 后自动执行 `scripts/publish-market.mjs`，把 `.tgz` 发布到 `market-packages` 分支并更新 `market-index.json`（此前需手动 dispatch `market.yml`）。
+- **测试**：新增 `test/dsh040-compat.test.mjs`（`failureOfRequestFinish` + `filterMissingHostPackages` 递归/不误伤核心行）。
+
+### English
+
+- DSH 0.4.0-rc.1 runtime compatibility (first batch): listen to the new `agent/request-finish` event (reading `payload.reason.failure`, returning `{ kind: "retry" }` without calling `next()`) while keeping the legacy `agent/request-error` listener for 0.3.x.
+- Added shared `lib/host-packages.js`: presets (scenario modes and the redteam preset) now auto-disable rows for optional packages removed in 0.4.0 (`dsh-workflow-ptc`, `dsh-tool-workflow`, `dsh-tool-ralph`, `dsh-workflow-worker-thread`, `dsh-agent-tool-presentation`); core rows are never touched.
+- Verified Rewind already handles `controller.fork()` returning a `SessionId` string; verified all events we listen to still exist in 0.4.0-rc.1.
+- Host-patch status on 0.4.0-rc.1: static scan of 65 patches against upstream source shows 5 full / 8 partial / 45 zero anchor matches; `dshTargets` intentionally does not include 0.4.0-rc.1 yet, and host-patch re-anchoring continues in later releases. Runtime features (kernel injection, stream guard, CoT guard, presets, auto-retry, rewind, eval bench) work; host-cleanup patches are skipped as "pending adaptation" without harming the host.
+- `release.yml` now runs `scripts/publish-market.mjs` automatically after publishing a release to update `market-packages` and the format-1 market index.
+- Tests: added `test/dsh040-compat.test.mjs`.
+
+---
+
 # 1.5.1
 
 按最新竞品情报与本机 Cordis 实测结果做的专项修复 + 市场直装 + 模型路由增强。
