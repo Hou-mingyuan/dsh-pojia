@@ -102,3 +102,11 @@ jobs:
             gh "${args[@]}"
             echo "published https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
           fi
+
+      - name: Publish market-packages branch and format-1 index
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          node scripts/publish-market.mjs "$version" --tgz "dsh-pojia-${version}.tgz"
