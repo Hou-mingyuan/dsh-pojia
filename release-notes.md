@@ -1,3 +1,25 @@
+# 1.6.1
+
+DSH 0.4.0-rc.1 正式适配：用官方 0.4.0-rc.1 安装包实际解包后的运行期 JS 验证补丁锚点，而不是只看 TS 源码。
+
+### 中文
+
+- **更正 1.6.0 的补丁结论**：1.6.0 发布时用上游 TS 源码静态扫描，得到「5 完整 / 8 部分 / 45 零命中」的结论；实际下载官方 `deepseek-harness-0.4.0-rc.1-win-x64.exe` 安装包、解出 `app.asar` 后的编译 JS 上逐项执行补丁引擎模拟：**65 项里 63 项直接 applied、2 项 skipped**（编译产物与 TS 源码差异很大，源码扫描严重低估）。随后修复第 65 项中的 #55，最终 **64 applied / 1 optional skipped**。
+- **重对 #55 `SYSTEM_PROMPT_REPLACE_HEAD`**：DSH 0.4.0-rc.1 的 `agent-loop` 删掉了 `inHistory` 布尔字段，改为把 `preparedCall.systemPromptUpdate` 原样展开进 `requestContext`。新增第二条替换：删掉 `...systemPromptUpdate === void 0 ? {} : { systemPromptUpdate }` 展开，使 `requestContext.systemPromptUpdate` 始终 undefined，等价于旧版 `inHistory:false`（系统提示每步替换第一条、不钉进历史）；`markersAny:true` 让旧版与 0.4.0 两种标记任一命中即视为已应用。
+- **剩余 1 项 skipped 是可选补丁 #103 `RUNTIME_CONTEXT_INTO_SYSTEM`**（`optional: true`，旧版运行时上下文注入实验），不影响核心清洗与破甲。
+- **`dshTarget` / `dshTargets` 加入 `0.4.0-rc.1`**（`dshTarget` 更新为 `0.4.0-rc.1`；`dshTargets` 覆盖 `0.2.2-rc.5`、`0.3.0-rc.1~rc.5`、`0.4.0-rc.1`）。
+- **验证方式**：从官方安装包解包出 0.4.0-rc.1 的 `app.asar` → 解到隔离目录 → 在副本上执行全部补丁 → `patchStatus` 返回 `{applied:64, skipped:1}`，无 pending、无 missing_file、无 pattern_not_found。真实 DSH 运行态仍建议升级前备份 `resources/app`。
+
+### English
+
+- Corrected the 1.6.0 patch verdict: instead of scanning upstream TS source, extracted the official 0.4.0-rc.1 installer's `app.asar` and ran the patch engine against the real compiled JS: 63 applied / 2 skipped directly. After re-anchoring patch #55, **64 applied / 1 optional skipped**.
+- Re-anchored #55 `SYSTEM_PROMPT_REPLACE_HEAD`: 0.4.0-rc.1 `agent-loop` removed the `inHistory` boolean and spreads `preparedCall.systemPromptUpdate` into `requestContext`; a second replacement now drops that spread so `systemPromptUpdate` stays undefined (equivalent to old `inHistory:false`). `markersAny:true` accepts either marker.
+- The one skipped patch is optional #103 `RUNTIME_CONTEXT_INTO_SYSTEM`.
+- `dshTarget` is now `0.4.0-rc.1`; `dshTargets` includes `0.4.0-rc.1` in addition to `0.2.2-rc.5` and `0.3.0-rc.1~rc.5`.
+- Verified by extracting the official installer, applying all patches to an isolated copy and running `patchStatus`: `{applied:64, skipped:1}`, no pending/missing/pattern_not_found.
+
+---
+
 # 1.6.0
 
 DSH 0.4.0-rc.1 运行时兼容适配（第一批）。0.4.0-rc.1 是 0.4.0 系列首个候选版（官方 stable 频道 12-26 推送），带来会话全文搜索、辅助模型配置、多目录工作区等新功能，同时做了大量破坏性重构；本版让 dsh-pojia 的**核心运行时**在 0.4.0-rc.1 上继续工作，宿主补丁锚点适配在后续版本继续推进。
